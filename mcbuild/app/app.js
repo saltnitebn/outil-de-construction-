@@ -789,6 +789,19 @@ $('textures-ok').onclick = () => occupe($('textures-ok'), async () => {
   afficherTextures(t);
   if (t.actif) location.reload();
 });
+async function verifierMaj() {
+  const m = await api('/api/maj');
+  $('version').textContent = m.actuelle === 'dev' ? '' : 'v' + m.actuelle;
+  if (!m.nouvelle) return;
+  $('maj').hidden = false;
+  $('maj-texte').textContent = `Nouvelle version ${m.nouvelle} disponible (tu as la ${m.actuelle}).`;
+  $('maj-go').onclick = () => occupe($('maj-go'), async () => {
+    if (!m.auto) { window.open(m.lien); return; }
+    $('maj-texte').textContent = 'Téléchargement… l\'atelier va se relancer tout seul.';
+    await api('/api/maj', { url: m.url });
+  });
+}
+verifierMaj().catch(() => {});
 redimensionner();
 requestAnimationFrame(boucle);
 demarrer().catch((e) => etat(e.message, true));

@@ -61,3 +61,6 @@ kbd { background: var(--fond2); border: 1px solid var(--bord); border-radius: 4p
   background: rgba(28,31,36,.75); padding: 4px 10px; border-radius: 6px; }
 body.balade #aide-orbite { display: none; }
 #chargement { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--doux); }
+#maj { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent-fonce); border-radius: 8px; background: rgba(79,154,61,.12); }
+#maj p { margin: 0 0 8px; font-size: 13px; }
+#version { opacity: .7; }
