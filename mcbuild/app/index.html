@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier de construction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panneau">
+  <header><h1>Atelier de construction</h1><p class="sous">Génère, regarde pousser, balade-toi, retouche.</p></header>
+
+  <section>
+    <h2>Créer</h2>
+    <label for="phrase">Demande</label>
+    <textarea id="phrase" rows="2">village de 12 maisons médiéval</textarea>
+    <div class="grille2">
+      <div><label for="type">Type</label><select id="type"></select></div>
+      <div><label for="style">Style</label><select id="style"></select></div>
+      <div><label for="taille">Taille</label><select id="taille"></select></div>
+      <div><label for="maisons">Maisons</label><input id="maisons" type="number" min="1" max="60" value="12"></div>
+    </div>
+    <div class="ligne">
+      <button id="generer" class="principal">Générer</button>
+      <button id="variante" title="Même demande, autre tirage">Autre variante</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Construction animée</h2>
+    <label for="duree">Durée : <span id="duree-val">8</span> s</label>
+    <input id="duree" type="range" min="1" max="30" value="8">
+    <button id="rejouer">Revoir la construction</button>
+  </section>
+
+  <section>
+    <h2>Voir l'intérieur</h2>
+    <label for="coupe">Couper au-dessus de y = <span id="coupe-val">tout</span></label>
+    <input id="coupe" type="range" min="1" max="22" value="22">
+  </section>
+
+  <section>
+    <h2>Blocs</h2>
+    <input id="cherche" type="search" placeholder="Chercher un bloc (ex. lanterne, spruce)">
+    <div id="resultats"></div>
+    <div id="nuancier"></div>
+    <p class="aide">Clique un bloc pour le mettre dans la case choisie de la barre du bas.</p>
+  </section>
+
+  <section>
+    <h2>Projet</h2>
+    <label for="nom">Nom</label>
+    <input id="nom" value="mon_village">
+    <div class="ligne">
+      <button id="enregistrer">Enregistrer</button>
+      <select id="ouvrir-liste" aria-label="Projets et modèles"></select>
+      <button id="ouvrir">Ouvrir</button>
+    </div>
+    <div class="ligne">
+      <button id="exporter" class="principal">Exporter pour Minecraft</button>
+      <button id="publier" title="Range aussi dans schemas_de_construction/ avec aperçus">Publier</button>
+    </div>
+  </section>
+  <p id="etat" role="status"></p>
+</aside>
+
+<main id="scene">
+  <canvas id="vue"></canvas>
+  <div id="barre-haut">
+    <button id="mode-orbite" class="actif">Vue d'ensemble</button>
+    <button id="mode-balade">Se balader (B)</button>
+    <span id="info-bloc"></span>
+  </div>
+  <div id="viseur">+</div>
+  <div id="hotbar"></div>
+  <div id="entrer">
+    <div class="carte">
+      <h3>Mode balade</h3>
+      <p><kbd>Z Q S D</kbd> ou <kbd>W A S D</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>Maj</kbd> courir · <kbd>F</kbd> voler (Espace / Maj pour monter / descendre)</p>
+      <p>Clic gauche casser · clic droit poser · clic molette copier le bloc · molette ou <kbd>1</kbd>–<kbd>9</kbd> choisir · <kbd>Ctrl Z</kbd> annuler</p>
+      <p><kbd>Échap</kbd> pour sortir la souris, <kbd>B</kbd> pour revenir à la vue d'ensemble.</p>
+      <button id="entrer-go" class="principal">Cliquer pour entrer</button>
+    </div>
+  </div>
+  <div id="aide-orbite">Glisser : tourner · clic droit glissé : déplacer · molette : zoom · clic : casser · clic droit : poser · <kbd>Ctrl Z</kbd> annuler</div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

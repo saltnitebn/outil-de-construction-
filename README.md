@@ -3,6 +3,25 @@ Générateur de constructions Minecraft piloté par IA : on décrit un bâtiment
 
 **Toutes les constructions prêtes à poser : [schemas_de_construction/](schemas_de_construction/)** (plan, `.schem`, datapack, aperçus).
 
+## Application PC : l'atelier 3D
+```bash
+python -m mcbuild app        # ou double-clic sur Lancer_atelier.bat (Windows) / lancer_atelier.sh
+```
+Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
+- **Générer** depuis une phrase ou les menus (type, style, taille, nombre de maisons, « Autre variante »).
+- **La construction pousse sous tes yeux** : le sol s'étend depuis le centre puis les bâtiments montent
+  couche par couche, blocs qui tombent en place (durée réglable, « Revoir la construction »).
+- **Vue d'ensemble** : glisser pour tourner, clic droit glissé pour se déplacer, molette pour zoomer.
+- **Se balader (B)** : à la première personne, ZQSD/WASD, saut, vol (F), collisions avec les murs.
+- **Retoucher** : clic gauche casse, clic droit pose le bloc choisi (escaliers et portes orientés selon le regard),
+  clic molette copie un bloc, `Ctrl Z` / `Ctrl Y`. Recherche de blocs en français (« lanterne », « escalier sapin »).
+- **Voir l'intérieur** : curseur de coupe pour retirer les étages et retoucher les pièces meublées.
+- **Enregistrer** le projet (`projets/<nom>.json`), le rouvrir plus tard, ouvrir aussi les modèles YAML.
+- **Exporter pour Minecraft** : `.schem` + datapack zippé dans `build/<nom>/` ; **Publier** les range dans `schemas_de_construction/`.
+
+Rien à installer en plus : serveur local en Python standard (`mcbuild/app.py`), rendu 3D three.js inclus
+(`mcbuild/app/three.min.js`, licence MIT), aucun accès internet nécessaire. Couleurs approchées, pas les textures du jeu.
+
 ## Mode rapide : une phrase → une construction en ~1 s
 ```bash
 python -m mcbuild vite "une cathédrale baroque"            # ~1 s, datapack + .schem dans build/
@@ -40,6 +59,7 @@ Version cible : Java 1.21.1 (`DATA_VERSION`/`PACK_FORMAT` dans `mcbuild/export.p
 - `mcbuild/blocks.py` : validation des ids et propriétés (registre 1.21.1), rotation, connexions des clôtures.
 - `mcbuild/export.py` : `.schem` (Sponge v2), structure `.nbt`, datapack.
 - `mcbuild/render.py` : aperçu PNG pour vérifier sans lancer le jeu.
+- `mcbuild/app.py` + `mcbuild/app/` : l'atelier 3D (serveur local + interface).
 
 ## Pourquoi pas un outil existant
 - **Arnis** génère des villes réelles depuis OpenStreetMap : pas de plans sur mesure ni d'intérieurs.
