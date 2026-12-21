@@ -117,3 +117,18 @@ def test_references():
     assert len(ids) == len(set(ids))
     assert all(b["statut"] in ("valide", "refuse", "a_juger") for b in tout)
     assert len(references.valides()) == 41
+
+
+def test_demande_ville_complete():
+    """La phrase pilote tout : échelle, nombre de maisons, monuments, remparts, références validées."""
+    from mcbuild import demande, references
+    p = demande.comprendre("ville de 50 maisons avec une cathédrale et un château et des remparts en forme de cercle")
+    assert (p["echelle"], p["maisons"], p["cathedrale"], p["chateau"], p["remparts"]) == ("ville", 50, 1, 1, "cercle")
+    v, d = demande.generer(p)
+    assert d["details"]["maisons"] >= 47 and [m for m, _ in d["details"]["monuments"]] == ["cathedrale", "chateau"]
+    p = demande.comprendre("château comme Neuschwanstein")
+    assert (p["echelle"], p["type"], p["reference"]) == ("batiment", "chateau", "neuschwanstein")
+    v, d = demande.generer(p)
+    assert d["inspire"] == "Château de Neuschwanstein" and sum(v.counts().values()) > 3000
+    valides = {b["id"] for b in references.valides()}
+    assert set(references.tout()) <= valides  # uniquement des bâtisses validées

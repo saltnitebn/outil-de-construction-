@@ -5,6 +5,7 @@ name: Atelier Windows
 on:
   push:
     branches: [main]
+    paths: ["mcbuild/**", "modeles/**", "references/**", "atelier.py", "requirements.txt", ".github/workflows/windows.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -27,7 +28,7 @@ jobs:
         run: >
           pyinstaller --onefile --windowed --name Atelier
           --add-data "mcbuild/app;mcbuild/app" --add-data "mcbuild/data;mcbuild/data"
-          --add-data "modeles;modeles" --collect-all webview atelier.py
+          --add-data "modeles;modeles" --add-data "references;references" --collect-all webview atelier.py
       - name: Vérification rapide
         shell: bash
         run: test -s dist/Atelier.exe && ls -la dist
@@ -37,6 +38,4 @@ jobs:
           name: Atelier ${{ env.V }}
           make_latest: "true"
           files: dist/Atelier.exe
-          body: |
-            Télécharger **Atelier.exe**, double-cliquer. Les versions suivantes s'installent depuis le bandeau « Mettre à jour » de l'application.
-            Commit : ${{ github.sha }}
+          body: ${{ github.event.head_commit.message || 'Nouvelle version' }}

@@ -1,0 +1,77 @@
+# Gabarits : comment chaque bâtisse VALIDÉE (batisses.yaml) nourrit les générateurs.
+# type   : chateau | cathedrale | ville (style des maisons d'une ville ou d'un village)
+# base   : palette de départ (mcbuild/styles.py) ; palette : rôles remplacés (ids 1.21.1)
+# chateau: plan carre|grappe|japonais, tours rondes|carrees, coiffe fleche|pyramide|creneaux, haut (×), cour (taille)
+# ville  : murs/toits = choix par maison (variété), remparts cercle|carre|aucun, etages max
+eltz: {type: chateau, base: medieval, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.5, cour: 13,
+  palette: {mur: white_terracotta, toit: deepslate_tile, toit_plein: deepslate_tiles, cadre: stripped_dark_oak_log, base: cobblestone}}
+neuschwanstein: {type: chateau, base: baroque, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.8, cour: 15,
+  palette: {mur: calcite, base: polished_diorite, toit: deepslate_tile, toit_plein: deepslate_tiles, accent: gold_block}}
+hohenzollern: {type: chateau, base: gothique, plan: grappe, tours: rondes, coiffe: creneaux, haut: 1.4, cour: 17,
+  palette: {mur: stone_bricks, base: cobbled_deepslate, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+bran: {type: chateau, base: medieval, plan: grappe, tours: carrees, coiffe: pyramide, haut: 1.3, cour: 11,
+  palette: {mur: white_terracotta, base: stone, toit: granite, toit_plein: terracotta, cadre: dark_oak_log}}
+segovia: {type: chateau, base: medieval, plan: carre, tours: rondes, coiffe: fleche, haut: 1.3, cour: 25,
+  palette: {mur: smooth_sandstone, base: stone_bricks, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+chambord: {type: chateau, base: baroque, plan: carre, tours: rondes, coiffe: fleche, haut: 1.1, cour: 31,
+  palette: {mur: smooth_quartz, base: polished_andesite, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+chenonceau: {type: chateau, base: baroque, plan: carre, tours: rondes, coiffe: fleche, haut: 1.0, cour: 21,
+  palette: {mur: calcite, base: stone_bricks, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+himeji: {type: chateau, base: japonais, plan: japonais, haut: 1.0, cour: 31,
+  palette: {mur: white_concrete, base: stone_bricks, cadre: white_concrete, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+matsumoto: {type: chateau, base: japonais, plan: japonais, haut: 0.9, cour: 27,
+  palette: {mur: black_concrete, base: stone_bricks, cadre: dark_oak_planks, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+peles: {type: chateau, base: medieval, plan: grappe, tours: carrees, coiffe: fleche, haut: 1.4, cour: 15,
+  palette: {mur: white_terracotta, cadre: stripped_dark_oak_log, toit: dark_oak, toit_plein: dark_oak_planks}}
+pena: {type: chateau, base: baroque, plan: grappe, tours: rondes, coiffe: creneaux, haut: 1.3, cour: 15,
+  palette: {mur: yellow_terracotta, base: red_terracotta, toit: cut_copper, toit_plein: cut_copper}}
+westminster: {type: chateau, base: gothique, plan: carre, tours: carrees, coiffe: fleche, haut: 1.6, cour: 25,
+  palette: {mur: smooth_sandstone, base: sandstone, toit: deepslate_tile, toit_plein: deepslate_tiles}}
+
+cologne: {type: cathedrale, base: gothique, coiffe: fleche, taille: immense,
+  palette: {mur: tuff_bricks, base: polished_tuff, toit: deepslate_tile}}
+notredame: {type: cathedrale, base: gothique, coiffe: pyramide, taille: grand,
+  palette: {mur: smooth_sandstone, base: cut_sandstone, colonne: sandstone, corniche: sandstone_stairs, toit: deepslate_tile}}
+hagia: {type: cathedrale, base: baroque, coiffe: oignon, taille: immense,
+  palette: {mur: terracotta, base: smooth_sandstone, dome: deepslate_tiles, dome_esc: deepslate_tile_stairs, accent: gold_block}}
+isfahan: {type: cathedrale, base: desert, coiffe: oignon, taille: grand,
+  palette: {mur: smooth_sandstone, accent: cyan_terracotta, dome: light_blue_terracotta, dome_esc: prismarine_brick_stairs}}
+borgund: {type: cathedrale, base: nordique, coiffe: pyramide, taille: petit,
+  palette: {mur: dark_oak_planks, toit: dark_oak, toit_plein: dark_oak_planks, colonne: dark_oak_log}}
+kinkakuji: {type: cathedrale, base: japonais, coiffe: pyramide, taille: petit,
+  palette: {mur: gold_block, cadre: stripped_dark_oak_log}}
+kiyomizu: {type: cathedrale, base: japonais, coiffe: pyramide, taille: moyen,
+  palette: {mur: red_terracotta, cadre: stripped_cherry_log}}
+djenne: {type: cathedrale, base: desert, coiffe: pyramide, taille: grand,
+  palette: {mur: packed_mud, base: mud_bricks, cadre: stripped_oak_log, toit: mud_brick, toit_plein: mud_bricks}}
+angkor: {type: cathedrale, base: desert, coiffe: pyramide, taille: immense,
+  palette: {mur: tuff_bricks, base: tuff, toit: tuff_brick, toit_plein: tuff_bricks, colonne: chiseled_tuff}}
+watarun: {type: cathedrale, base: baroque, coiffe: fleche, taille: grand,
+  palette: {mur: calcite, toit: quartz, toit_plein: quartz_block, accent: cyan_terracotta}}
+
+carcassonne: {type: ville, base: medieval, remparts: cercle, etages: 2, tours_coiffe: fleche,
+  murs: [white_terracotta, smooth_sandstone, light_gray_terracotta], toits: [granite, dark_oak, spruce]}
+colmar: {type: ville, base: medieval, remparts: aucun, etages: 3,
+  murs: [yellow_terracotta, light_blue_terracotta, pink_terracotta, orange_terracotta, white_terracotta, lime_terracotta], toits: [granite, dark_oak]}
+pfister: {type: ville, base: medieval, remparts: aucun, etages: 3,
+  murs: [white_terracotta, yellow_terracotta], toits: [dark_oak, granite]}
+ploenlein: {type: ville, base: medieval, remparts: carre, etages: 3, tours_coiffe: pyramide,
+  murs: [yellow_terracotta, white_terracotta, pink_terracotta, light_gray_terracotta], toits: [granite, granite, dark_oak]}
+quedlinburg: {type: ville, base: medieval, remparts: aucun, etages: 2,
+  murs: [white_terracotta, pink_terracotta, yellow_terracotta, light_blue_terracotta], toits: [granite, dark_oak]}
+tallinn: {type: ville, base: medieval, remparts: cercle, etages: 3, tours_coiffe: fleche,
+  murs: [white_terracotta, yellow_terracotta, pink_terracotta, light_gray_terracotta], toits: [granite, granite, deepslate_tile]}
+msm: {type: ville, base: gothique, remparts: cercle, etages: 2, tours_coiffe: creneaux,
+  murs: [stone_bricks, cobblestone, white_terracotta], toits: [deepslate_tile, deepslate_tile, dark_oak]}
+riquewihr: {type: ville, base: medieval, remparts: carre, etages: 2, tours_coiffe: pyramide,
+  murs: [yellow_terracotta, pink_terracotta, white_terracotta, orange_terracotta], toits: [granite, dark_oak]}
+hallstatt: {type: ville, base: nordique, remparts: aucun, etages: 3,
+  murs: [white_terracotta, spruce_planks, yellow_terracotta, dark_oak_planks], toits: [dark_oak, spruce]}
+bryggen: {type: ville, base: nordique, remparts: aucun, etages: 3,
+  murs: [red_terracotta, yellow_terracotta, white_terracotta, orange_terracotta], toits: [dark_oak, spruce, deepslate_tile]}
+oia: {type: ville, base: desert, remparts: aucun, etages: 2,
+  murs: [white_concrete, white_concrete, light_blue_terracotta], toits: [smooth_sandstone]}
+aitbenhaddou: {type: ville, base: desert, remparts: carre, etages: 3, tours_coiffe: creneaux,
+  murs: [packed_mud, mud_bricks, terracotta], toits: [mud_brick]}
+shirakawago: {type: ville, base: japonais, remparts: aucun, etages: 2,
+  murs: [dark_oak_planks, white_concrete], toits: [spruce, dark_oak]}
