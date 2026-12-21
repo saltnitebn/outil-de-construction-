@@ -711,27 +711,91 @@ function redimensionner() {
 new ResizeObserver(redimensionner).observe(canvas.parentElement);
 
 // ---------------------------------------------------------------- panneau
-function phraseDepuisChoix() {
-  const t = $('type').value, n = $('maisons').value;
-  $('maisons').disabled = t !== 'village';
-  $('phrase').value = (t === 'village' ? `village de ${n} maisons` : t) + ` ${$('style').value} ${$('taille').value}`;
+// --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
+let echelle = 'ville', REFS = {}, graine = 0;
+const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale', chateau: 'Château' };
+const MONUMENTS = ['cathedrale', 'chateau', 'guilde', 'tour'];
+function choisirEchelle(e) {
+  echelle = e;
+  for (const b of document.querySelectorAll('#echelles button')) b.classList.toggle('actif', b.dataset.e === e);
+  $('f-batiment').hidden = e !== 'batiment';
+  $('f-ensemble').hidden = e === 'batiment';
+  if (e === 'village' && +$('n-maisons').value === 40) { $('n-maisons').value = 12; $('c-remparts').checked = false; }
+  if (e === 'ville' && +$('n-maisons').value === 12) { $('n-maisons').value = 40; $('c-remparts').checked = true; }
+  remplirRefs();
 }
-for (const id of ['type', 'style', 'taille', 'maisons']) $(id).addEventListener('change', phraseDepuisChoix);
+function remplirRefs() {
+  const t = echelle === 'batiment' ? $('type').value : 'ville';
+  const liste = REFS[t] || [];
+  const avant = $('ref').value;
+  $('ref').replaceChildren(new Option(liste.length ? 'au hasard (bâtisses validées)' : '—', ''),
+    ...liste.map((r) => new Option(`${r.nom} (${r.lieu})`, r.id)));
+  $('ref').disabled = !liste.length;
+  if (liste.some((r) => r.id === avant)) $('ref').value = avant;
+}
+document.querySelectorAll('#echelles button').forEach((b) => { b.onclick = () => choisirEchelle(b.dataset.e); });
+$('type').addEventListener('change', remplirRefs);
+for (const m of [...MONUMENTS, 'remparts']) {
+  const c = $('c-' + m), n = $(m === 'remparts' ? 'forme' : 'n-' + m);
+  const maj = () => { n.disabled = !c.checked; };
+  c.addEventListener('change', maj); maj();
+}
+function programme() {
+  const p = { echelle, style: $('style').value, graine, nom: '' };
+  if (echelle === 'batiment') {
+    Object.assign(p, { type: $('type').value, taille: $('taille').value, reference: $('ref').value || null });
+    p.nom = `${p.type}_${p.reference || p.style}_${p.taille}`;
+  } else {
+    p.type = echelle; p.taille = 'moyen';
+    p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
+    for (const m of MONUMENTS) p[m] = $('c-' + m).checked ? Math.max(1, +$('n-' + m).value || 1) : 0;
+    p.remparts = $('c-remparts').checked ? $('forme').value : 'aucun';
+    p.reference = $('ref').value || null;
+    p.nom = `${echelle}_${p.style}_${p.maisons}`;
+  }
+  return p;
+}
+function remplirDepuis(p) { // la phrase comprise remplit le formulaire
+  choisirEchelle(p.echelle);
+  $('style').value = p.style;
+  if (p.echelle === 'batiment') { $('type').value = p.type; $('taille').value = p.taille; remplirRefs(); }
+  else {
+    $('n-maisons').value = p.maisons;
+    for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
+    const r = p.remparts || (p.echelle === 'ville' ? 'cercle' : 'aucun');
+    $('c-remparts').checked = r !== 'aucun'; if (r !== 'aucun') $('forme').value = r;
+    $('c-remparts').dispatchEvent(new Event('change'));
+  }
+  $('ref').value = p.reference || '';
+  graine = p.graine || 0;
+}
 async function occupe(bouton, fn) {
   bouton.disabled = true;
   try { await fn(); } catch (e) { etat(e.message, true); } finally { bouton.disabled = false; }
 }
-async function generer(phrase) {
-  etat('Génération…');
-  const d = await api('/api/generer?phrase=' + encodeURIComponent(phrase));
+function decrire(c) {
+  const det = c.details || {};
+  const mons = (det.monuments || []).map(([t, r]) => (NOMS_TYPES[t] || t) + (r ? ` (inspiré de ${r})` : '')).join(', ');
+  if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
+  return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') +
+    (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${c.remparts === 'carre' ? 'carrés' : 'en cercle'}` : '') +
+    (c.inspire ? ` · maisons inspirées de ${c.inspire}` : '');
+}
+async function batir(demande) {
+  etat('Construction du plan…');
+  const d = typeof demande === 'string'
+    ? await api('/api/generer?phrase=' + encodeURIComponent(demande))
+    : await api('/api/batir', demande);
   const c = d.compris;
   d.nom = c.nom;
   charger(d);
-  resume(`compris : ${c.type} · ${c.style} · ${c.taille}${c.type === 'village' ? ' · ' + c.n + ' maisons' : ''} · graine ${c.graine}`);
+  if (typeof demande === 'string') remplirDepuis(c);
+  resume(decrire(c));
 }
-$('generer').onclick = () => occupe($('generer'), () => generer($('phrase').value));
-$('variante').onclick = () => occupe($('variante'), () =>
-  generer($('phrase').value.replace(/graine=\d+/, '') + ' graine=' + Math.floor(Math.random() * 1e6)));
+const generer = batir;
+$('generer').onclick = () => occupe($('generer'), () => batir(programme()));
+$('variante').onclick = () => occupe($('variante'), () => { graine = Math.floor(Math.random() * 1e6); return batir(programme()); });
+$('bat-phrase').onclick = () => occupe($('bat-phrase'), () => batir($('phrase').value));
 $('rejouer').onclick = () => { if (!vox) return; calculerOrdre(); toutReconstruire(); U.uT.value = 0; };
 $('duree').addEventListener('input', () => { $('duree-val').textContent = $('duree').value; });
 let coupeEnAttente = false;
@@ -773,13 +837,16 @@ async function demarrer() {
   const l = await listes();
   await chargerAtlas(l.textures).catch((e) => console.warn(e));
   afficherTextures(l.textures);
-  for (const [id, vals] of [['type', l.types], ['style', l.styles], ['taille', l.tailles]])
+  $('type').replaceChildren(...Object.entries(NOMS_TYPES).map(([v, n]) => new Option(n, v)));
+  for (const [id, vals] of [['style', l.styles], ['taille', l.tailles]])
     $(id).replaceChildren(...vals.map((v) => new Option(v, v)));
-  $('type').value = 'village'; $('style').value = 'medieval'; $('taille').value = 'moyen';
+  $('type').value = 'chateau'; $('style').value = 'medieval'; $('taille').value = 'grand';
+  REFS = l.references || {};
+  choisirEchelle('ville');
   const b = await api('/api/blocs');
   courants = b.courants; tousBlocs = b.tous;
-  phraseDepuisChoix();
-  await generer($('phrase').value);
+  $('n-maisons').value = 25; $('c-cathedrale').checked = true; $('c-cathedrale').dispatchEvent(new Event('change'));
+  await batir(programme());
 }
 function afficherTextures(t) {
   $('textures-etat').textContent = t.actif ? 'Vrais blocs : ' + t.source : 'Couleurs approchées. ' + (t.erreur || '');
@@ -794,12 +861,15 @@ async function verifierMaj() {
   $('version').textContent = m.actuelle === 'dev' ? '' : 'v' + m.actuelle;
   if (!m.nouvelle) return;
   $('maj').hidden = false;
-  $('maj-texte').textContent = `Nouvelle version ${m.nouvelle} disponible (tu as la ${m.actuelle}).`;
-  $('maj-go').onclick = () => occupe($('maj-go'), async () => {
+  $('maj-texte').textContent = `Nouvelle version ${m.nouvelle} (tu as la ${m.actuelle})` + (m.notes ? ` : ${m.notes}` : '.');
+  const installer = async () => {
     if (!m.auto) { window.open(m.lien); return; }
-    $('maj-texte').textContent = 'Téléchargement… l\'atelier va se relancer tout seul.';
+    $('maj-go').hidden = true;
+    $('maj-texte').textContent = `Mise à jour vers la ${m.nouvelle}… l'atelier se ferme et se relance tout seul dans quelques secondes.`;
     await api('/api/maj', { url: m.url });
-  });
+  };
+  $('maj-go').onclick = () => occupe($('maj-go'), installer);
+  if (m.auto) installer().catch((e) => { $('maj-go').hidden = false; etat(e.message, true); }); // automatique
 }
 verifierMaj().catch(() => {});
 redimensionner();

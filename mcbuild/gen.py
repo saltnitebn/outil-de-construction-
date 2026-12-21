@@ -272,7 +272,9 @@ def gen_cathedrale(style, taille="grand", rng=None):
     N = [13, 17, 21, 29][t]           # longueur de nef
     r, T, C, m = W // 2, (W + 1) // 2, W // 2, 2
     tw = 5 if W <= 11 else 7          # tours de façade
-    st = g_st = STYLES[style]
+    st = g_st = STYLES[style] if isinstance(style, str) else style  # palette d'une référence
+    if not isinstance(style, str):
+        style = "gothique" if "purple" in st.get("vitre2", "") else st.get("nom", "ref")
     coiffe = st["coiffe"]
     X = m + T + W + T + m
     za = m + r                         # centre de l'abside

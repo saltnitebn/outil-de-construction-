@@ -29,7 +29,7 @@ def _num(v):
 
 def verifier():
     """{actuelle, nouvelle, url, lien} ; nouvelle = None si à jour ou hors ligne."""
-    res = {"actuelle": VERSION, "nouvelle": None, "url": None, "lien": LIEN, "auto": fige()}
+    res = {"actuelle": VERSION, "nouvelle": None, "url": None, "lien": LIEN, "auto": fige(), "notes": ""}
     if VERSION == "dev":
         return res
     try:
@@ -42,6 +42,8 @@ def verifier():
     tag = d.get("tag_name", "")
     if _num(tag) > _num(VERSION):
         res["nouvelle"] = tag.lstrip("v")
+        corps = (d.get("body") or "").strip().splitlines()
+        res["notes"] = corps[0][:200] if corps else ""
         res["url"] = next((a["browser_download_url"] for a in d.get("assets", [])
                            if a.get("name") == "Atelier.exe"), LIEN)
     return res
@@ -64,7 +66,7 @@ def installer(url):
     with open(bat, "w", encoding="mbcs") as f:
         f.write(f"""@echo off
 :attente
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 move /y "{neuf}" "{exe}" >nul 2>&1 || goto attente
 start "" "{exe}"
 del "%~f0"

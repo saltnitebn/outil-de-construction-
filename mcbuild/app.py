@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import blocks as B
-from . import demande, export, gen, maj, plan, render, textures
+from . import demande, export, gen, maj, plan, references, render, textures
 from .styles import STYLES
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
@@ -178,6 +178,7 @@ def depuis_json(d):
 
 # --- actions -------------------------------------------------------------------------
 def generer(phrase):
+    """phrase (texte libre) ou programme (dict, écran « Que veux-tu bâtir ? »)."""
     v, d = demande.generer(phrase)
     v.connect_all()  # vitres, barrières et murets reliés comme dans le jeu
     j = vers_json(v)
@@ -264,7 +265,9 @@ def liste():
                      for p in glob.glob(os.path.join(plan.MODEL_DIR, "**", "*.yaml"), recursive=True))
     return {"projets": projets, "modeles": modeles, "styles": list(STYLES),
             "types": list(gen.TYPES), "tailles": ["petit", "moyen", "grand", "immense"],
-            "textures": etat_textures()}
+            "textures": etat_textures(),
+            "references": {t: [{"id": i, "nom": r["nom"], "lieu": r["lieu"]} for i, r in references.tout().items()
+                               if r["type"] == t] for t in ("chateau", "cathedrale", "ville")}}
 
 
 def tous_les_blocs():
@@ -337,6 +340,10 @@ class Gestion(BaseHTTPRequestHandler):
                 threading.Timer(0.5, lambda: os._exit(0)).start()  # l'exe se ferme, le script le remplace
                 return {"ok": True}
             return self._api(go, d)
+        if u.path == "/api/batir":
+            return self._api(generer, d)
+        if u.path == "/api/comprendre":
+            return self._api(demande.comprendre, d.get("phrase", ""))
         if u.path == "/api/textures":
             return self._api(choisir_textures, d)
         if u.path == "/api/exporter":

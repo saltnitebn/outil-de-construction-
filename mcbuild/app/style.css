@@ -64,3 +64,10 @@ body.balade #aide-orbite { display: none; }
 #maj { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent-fonce); border-radius: 8px; background: rgba(79,154,61,.12); }
 #maj p { margin: 0 0 8px; font-size: 13px; }
 #version { opacity: .7; }
+.choix { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix button { padding: 6px 10px; font-size: 13px; }
+.choix button.actif { background: var(--accent-fonce); border-color: var(--accent-fonce); color: #fff; }
+.ligne-case { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ligne-case label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--texte); font-size: 14px; }
+.ligne-case input[type=checkbox] { width: auto; accent-color: var(--accent); }
+.ligne-case input[type=number], .ligne-case select { width: 96px; }

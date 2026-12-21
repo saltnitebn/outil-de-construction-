@@ -1,32 +1,45 @@
-"""Demande en français -> (type, style, taille, nombre). Aucune IA nécessaire : instantané.
+"""Demande en français -> programme de construction. Aucune IA nécessaire : instantané.
 
-  « une cathédrale baroque »          -> cathedrale, baroque, grand
-  « village de 15 maisons nordique »  -> village, nordique, n=15
-  « petite tour gothique »            -> tour, gothique, petit
+  « une cathédrale baroque »                         -> bâtiment seul : cathédrale baroque
+  « village de 15 maisons nordique »                  -> village, 15 maisons
+  « ville de 50 maisons avec une cathédrale, un château
+    et des remparts en cercle »                       -> ville + monuments + enceinte ronde
+  « château comme Neuschwanstein »                    -> château inspiré de la référence validée
 On peut forcer un paramètre : « cathedrale style=gothique taille=immense graine=4 ».
+Le programme (dict) est aussi ce que remplit l'écran « Que veux-tu bâtir ? » de l'atelier.
 """
 import random
 import re
 import unicodedata
 
-from . import gen
+from . import gen, references, ville
 from .styles import ALIAS, STYLES
+
+ECHELLES = ["batiment", "village", "ville", "pays", "empire", "continent"]
+BATIMENTS = ["maison", "guilde", "tour", "cathedrale", "chateau"]
+MONUMENTS = ["cathedrale", "chateau", "guilde", "tour"]
 
 TYPE_MOTS = {
     "cathedrale": "cathedrale", "basilique": "cathedrale", "eglise": "cathedrale",
-    "chapelle": "cathedrale", "abbaye": "cathedrale", "temple": "cathedrale",
-    "village": "village", "hameau": "village", "ville": "village", "bourg": "village",
-    "guilde": "guilde", "taverne": "guilde", "auberge": "guilde", "hall": "guilde",
+    "chapelle": "cathedrale", "abbaye": "cathedrale", "temple": "cathedrale", "mosquee": "cathedrale",
+    "chateau": "chateau", "forteresse": "chateau", "palais": "chateau", "citadelle": "chateau",
+    "village": "village", "hameau": "village",
+    "ville": "ville", "cite": "ville", "bourg": "ville", "capitale": "ville",
+    "guilde": "guilde", "taverne": "guilde", "auberge": "guilde",
     "tour": "tour", "donjon": "tour", "phare": "tour", "beffroi": "tour", "minaret": "tour",
     "maison": "maison", "chaumiere": "maison", "cabane": "maison", "chalet": "maison",
     "manoir": "maison", "ferme": "maison",
+    "pays": "pays", "royaume": "pays", "empire": "empire", "continent": "continent",
 }
 TAILLE_MOTS = {"petit": "petit", "petite": "petit", "mini": "petit", "chapelle": "petit",
                "eglise": "moyen", "moyen": "moyen", "moyenne": "moyen", "grand": "grand",
                "grande": "grand", "manoir": "grand", "immense": "immense", "enorme": "immense",
                "gigantesque": "immense", "geant": "immense", "geante": "immense", "basilique": "immense"}
+NOMBRES = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7,
+           "huit": 8, "neuf": 9, "dix": 10, "douze": 12, "quinze": 15, "vingt": 20, "trente": 30,
+           "quarante": 40, "cinquante": 50, "soixante": 60, "cent": 100, "des": 1, "plusieurs": 3}
 STYLE_DEFAUT = {"cathedrale": "gothique"}
-TAILLE_DEFAUT = {"cathedrale": "grand"}
+TAILLE_DEFAUT = {"cathedrale": "grand", "chateau": "grand"}
 
 
 def _norm(t):
@@ -38,12 +51,30 @@ def _slug(t):
     return re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:40] or "construction"
 
 
+def _compte(mots, i):
+    """Nombre juste avant mots[i] (« 3 tours », « deux châteaux », « une cathédrale »)."""
+    for j in (i - 1, i - 2):
+        if j >= 0:
+            m = mots[j]
+            if m.isdigit():
+                return int(m)
+            if m in NOMBRES:
+                return NOMBRES[m]
+    return 1
+
+
 def comprendre(texte):
     t = _norm(texte)
     forced = dict(re.findall(r"(\w+)=(\w+)", t))
     t_libre = re.sub(r"\w+=\w+", " ", t)
-    mots = re.findall(r"[a-z]+", t_libre)
-    typ = forced.get("type") or next((TYPE_MOTS[m] for m in mots if m in TYPE_MOTS), "maison")
+    mots = re.findall(r"[a-z]+|\d+", t_libre)
+    trouves = [(i, TYPE_MOTS[m.rstrip("sx")] if m not in TYPE_MOTS and m.rstrip("sx") in TYPE_MOTS
+                else TYPE_MOTS[m]) for i, m in enumerate(mots) if m in TYPE_MOTS or m.rstrip("sx") in TYPE_MOTS]
+    types = [ty for _, ty in trouves]
+    # échelle : le plus grand ensemble nommé ; sinon un bâtiment seul (le premier nommé)
+    echelle = forced.get("echelle") or next((e for e in reversed(ECHELLES[1:]) if e in types), "batiment")
+    typ = forced.get("type") or (echelle if echelle != "batiment" else (types[0] if types else "maison"))
+    ref = references.cherche_nom(texte)
     style = forced.get("style")
     if not style:
         for m in mots:
@@ -52,26 +83,89 @@ def comprendre(texte):
         for k, v in ALIAS.items():
             if not style and k in t_libre:
                 style = v
-    style = ALIAS.get(style, style) or STYLE_DEFAUT.get(typ, "medieval")
+    style = ALIAS.get(style, style) or (ref or {}).get("base") or STYLE_DEFAUT.get(typ, "medieval")
     if style not in STYLES:
         raise ValueError(f"style inconnu {style!r} (connus : {', '.join(STYLES)})")
     taille = forced.get("taille") or next((TAILLE_MOTS[m] for m in reversed(mots) if m in TAILLE_MOTS), None) \
         or TAILLE_DEFAUT.get(typ, "moyen")
-    nums = [int(n) for n in re.findall(r"\b(\d+)\b", t_libre)]
-    n = int(forced.get("n") or forced.get("maisons") or (nums[0] if nums else 10))
-    graine = int(forced.get("graine", 0)) if forced.get("graine", "").isdigit() else sum(map(ord, t))
-    nom = forced.get("nom") or _slug(f"{typ}_{style}" + (f"_{n}" if typ == "village" else f"_{taille}"))
-    return dict(type=typ, style=style, taille=taille, n=max(1, min(n, 60)), graine=graine, nom=nom)
-
-
-def generer(texte):
-    d = comprendre(texte)
-    rng = random.Random(d["graine"])
-    f = gen.TYPES[d["type"]]
-    if d["type"] == "village":
-        v = f(d["style"], n=d["n"], taille=d["taille"], rng=rng)
+    # nombre de maisons : « 50 maisons », « village de 15 »
+    n = forced.get("n") or forced.get("maisons")
+    if n is None:
+        for i, m in enumerate(mots):
+            if m.startswith(("maison", "habitation", "foyer", "batiment")):
+                n = _compte(mots, i) if (i and (mots[i - 1].isdigit() or mots[i - 1] in NOMBRES)) else None
+                if n:
+                    break
+    if n is None:
+        nums = [int(m) for m in mots if m.isdigit()]
+        n = nums[0] if nums else (12 if typ == "village" else 40)
+    prog = dict(echelle=echelle, type=typ, style=style, taille=taille, n=max(1, min(int(n), 300)),
+                maisons=max(1, min(int(n), 300)), reference=(ref or {}).get("id"))
+    if echelle in ("village", "ville", "pays", "empire", "continent"):
+        for m in MONUMENTS:
+            prog[m] = 0
+        for i, ty in trouves:
+            if ty in MONUMENTS:
+                prog[ty] += _compte(mots, i)
+        if ref and ref["type"] in ("chateau", "cathedrale"):
+            prog["ref_" + ref["type"]] = ref["id"]
+            prog["reference"] = None
+        if any(m.startswith(("rempart", "muraille", "enceinte", "fortif")) for m in mots):
+            prog["remparts"] = "carre" if re.search(r"carre|rectang", t_libre) else "cercle"
+        elif "sans remparts" in t_libre or "sans muraille" in t_libre:
+            prog["remparts"] = "aucun"
+        else:
+            prog["remparts"] = None  # défaut : ville = cercle, village = aucun
+    graine = int(forced["graine"]) if forced.get("graine", "").isdigit() else sum(map(ord, t))
+    prog["graine"] = graine
+    if forced.get("nom"):
+        nom = forced["nom"]
+    elif echelle in ("village", "ville"):
+        nom = _slug(f"{echelle}_{style}_{prog['maisons']}")
     else:
-        v = f(d["style"], taille=d["taille"], rng=rng)
-    v.meta = {"nom": d["nom"], "description": f"« {texte} » -> {d['type']} {d['style']} {d['taille']}",
-              "style": d["style"], "tags": [d["type"]], "sol": True}
+        nom = _slug(f"{typ}_{(ref or {}).get('id') or style}_{taille}")
+    prog["nom"] = nom
+    return prog
+
+
+def generer(demande):
+    """Texte libre ou programme (dict) -> (Volume, programme complété)."""
+    d = comprendre(demande) if isinstance(demande, str) else dict(demande)
+    d.setdefault("graine", 0)
+    d.setdefault("taille", "moyen")
+    d.setdefault("style", "medieval")
+    rng = random.Random(d["graine"])
+    ech = d.get("echelle", "batiment")
+    if ech in ("pays", "empire", "continent"):
+        raise ValueError(f"« {ech} » arrive bientôt : pour l'instant, choisis un village ou une ville.")
+    info = {}
+    if ech in ("village", "ville"):
+        v = ville.gen_ville(d, rng)
+        info = v.info
+        quoi = f"{ech} {d['style']}"
+    else:
+        typ = d.get("type", "maison")
+        ref = references.tout().get(d.get("reference") or "")
+        if typ == "chateau":
+            ref = ref if ref and ref["type"] == "chateau" else references.choisir("chateau", d["style"], rng)
+            v = ville.gen_chateau(d["style"], d["taille"], rng, ref)
+        elif typ == "cathedrale":
+            if not (ref and ref["type"] == "cathedrale"):
+                # variété : le style seul, ou une cathédrale validée de la même famille
+                ref = rng.choice([None] + [r for r in references.tout().values()
+                                           if r["type"] == "cathedrale" and r.get("base") == d["style"]])
+            st = references.palette(ref) if ref else d["style"]
+            if ref:
+                st["coiffe"] = ref.get("coiffe", st.get("coiffe"))
+            v = gen.gen_cathedrale(st, d["taille"], rng)
+        elif typ == "guilde":
+            v = gen.TYPES["guilde"](d["style"], taille=d["taille"], rng=rng)
+        else:
+            v = gen.TYPES[typ](d["style"], taille=d["taille"], rng=rng)
+        info = {"reference": (ref or {}).get("nom")}
+        quoi = f"{typ} {d['style']} {d['taille']}"
+    d["inspire"] = info.get("reference")
+    d["details"] = info
+    v.meta = {"nom": d["nom"], "description": quoi + (f", inspiré de {d['inspire']}" if d.get("inspire") else ""),
+              "style": d["style"], "tags": [d.get("type", ech)], "sol": True}
     return v, d

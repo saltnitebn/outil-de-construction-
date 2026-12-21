@@ -1,5 +1,6 @@
 """États de blocs : lecture, validation (registre 1.21.1), rotation, connexions."""
 import difflib
+import functools
 import json
 import os
 import re
@@ -72,6 +73,7 @@ def parse(text):
 AIR = parse("air")
 
 
+@functools.lru_cache(maxsize=None)
 def rotate(b, quarters):
     """Tourne l'état d'un bloc de quarters × 90° dans le sens horaire (vu du dessus)."""
     q = quarters % 4
