@@ -1,12 +1,15 @@
 # outil-de-construction-
 Générateur de constructions Minecraft piloté par IA : on décrit un bâtiment ou un village, Claude produit un plan bloc par bloc, l'outil le pose dans le monde. Modèles réutilisables, styles variés, intérieurs soignés.
 
+**Toutes les constructions prêtes à poser : [schemas_de_construction/](schemas_de_construction/)** (plan, `.schem`, datapack, aperçus).
+
 ## Utilisation
 ```bash
 pip install -r requirements.txt
 python -m mcbuild liste                       # modèles disponibles
 python -m mcbuild verifier                    # valide tous les plans
 python -m mcbuild construire echoppe_marche --face est   # -> build/
+python -m mcbuild publier echoppe_marche   # -> schemas_de_construction/echoppe_marche/
 ```
 Sorties dans `build/` :
 - `datapack/` : copier dans `saves/<monde>/datapacks/`, `/reload`, puis `/function construction:echoppe_marche` (pose à vos pieds, coin nord-ouest) ou `/place template construction:echoppe_marche ~ ~ ~ clockwise_90`. **Vanilla, aucun mod.**

@@ -1,0 +1,46 @@
+nom: echoppe_marche
+description: Échoppe de marché, auvent rayé rouge et blanc, comptoir, coffre entre deux tonneaux.
+style: medieval
+tags: [marche, commerce, petit]
+taille: [7, 6, 5]   # x y z ; façade (client) au sud, z=4
+palette:
+  P: spruce_planks
+  L: spruce_log
+  D: stripped_spruce_log[axis=x]   # poutre du fond
+  F: spruce_fence
+  K: spruce_stairs[facing=north,half=top]   # comptoir en surplomb côté client
+  R: red_wool
+  W: white_wool
+  H: hay_block
+  M: melon
+  T: potted_red_tulip
+  c: white_candle[candles=3]
+  l: lantern
+  h: lantern[hanging=true]
+etapes:
+  - fill P 0 0 0 6 0 3            # plancher
+  - y1: |
+      LPPPPPL
+      FH...M.
+      F......
+      LKKKKKL
+  - y2: |
+      LPPPPPL
+      .......
+      .......
+      LT.c.lL
+  - y3: |
+      LPPPPPL
+      .......
+      ...h...
+      L.....L
+      RWRWRWR
+  - y4: |
+      LDDDDDL
+      .......
+      RWRWRWR
+      RWRWRWR
+  - y5: |
+      RWRWRWR
+      RWRWRWR
+  - use coffre_tonneaux 2 1 1     # contre le mur du fond
