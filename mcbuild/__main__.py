@@ -11,6 +11,8 @@
       application PC : éditeur 3D (construction animée, balade, pose/casse de blocs)
   verifier            valide tous les modèles de modeles/
   liste               liste les modèles
+  references [--famille F] [--region R] [--tout]
+      bâtisses réelles validées par Nathan (references/batisses.yaml)
 """
 import argparse
 import glob
@@ -20,7 +22,7 @@ import sys
 import tempfile
 import time
 
-from . import demande, export, plan, render
+from . import demande, export, plan, references, render
 
 
 def _models():
@@ -47,7 +49,18 @@ def main(argv=None):
     ap_app.add_argument("--sans-fenetre", action="store_true")
     sub.add_parser("verifier")
     sub.add_parser("liste")
+    rf = sub.add_parser("references")
+    rf.add_argument("--famille")
+    rf.add_argument("--region")
+    rf.add_argument("--tout", action="store_true", help="inclure les refusées")
     a = ap.parse_args(argv)
+
+    if a.cmd == "references":
+        bs = references.charger(None if a.tout else "valide", a.famille, a.region)
+        for b in bs:
+            print(f"{b['statut']:<7} {b['famille']:<16} {b['nom']} ({b['lieu']})")
+        print(f"{len(bs)} bâtisses")
+        return 0
 
     if a.cmd == "app":
         from . import app
