@@ -1,0 +1,11 @@
+nom: coffre_tonneaux
+description: Coffre entre deux tonneaux, bougies sur un tonneau. Façade vers le sud.
+tags: [mobilier, rangement]
+taille: [3, 2, 1]
+palette:
+  B: barrel[facing=up]
+  C: chest[facing=south]
+  b: white_candle[candles=2]
+etapes:
+  - y0: BCB
+  - y1: __b
