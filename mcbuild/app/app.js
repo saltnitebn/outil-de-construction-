@@ -85,8 +85,48 @@ function materiau(opts) {
   };
   return m;
 }
-const MAT = materiau({});
-const MAT_T = materiau({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+let MAT = materiau({});
+let MAT_T = materiau({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+let ATLAS = null; // {tex, cols, lignes} quand les textures du jeu sont chargées
+async function chargerAtlas(t) {
+  if (!t || !t.actif) return;
+  const tex = await new THREE.TextureLoader().loadAsync('/api/atlas.png?' + Date.now());
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  ATLAS = { tex, cols: t.atlas.cols, lignes: t.atlas.lignes };
+  MAT = materiau({ map: tex, alphaTest: 0.5 });
+  MAT_T = materiau({ map: tex, transparent: true, depthWrite: false });
+  try { // sol infini : la vraie texture du dessus de l'herbe, teintée
+    const herbe = await info('minecraft:grass_block');
+    const t = herbe.modele[0].el.map((e) => e.faces.up && e.faces.up[0]).find(Boolean);
+    const T = tex.image.width / ATLAS.cols, c = document.createElement('canvas');
+    c.width = c.height = T;
+    c.getContext('2d').drawImage(tex.image, (t % ATLAS.cols) * T, Math.floor(t / ATLAS.cols) * T, T, T, 0, 0, T, T);
+    const st = new THREE.CanvasTexture(c);
+    st.magFilter = THREE.NearestFilter; st.colorSpace = THREE.SRGBColorSpace;
+    st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(4000, 4000);
+    solMesh.material.map = st; solMesh.material.color.set(herbe.teinte || '#91bd59');
+  } catch (e) { solMesh.material.map = null; }
+  solMesh.material.needsUpdate = true;
+}
+// coordonnées dans l'atlas (tuile t, u/v en pixels 0..16 du modèle)
+function uvAtlas(t, u, v) {
+  u = Math.min(15.98, Math.max(0.02, u)); v = Math.min(15.98, Math.max(0.02, v));
+  return [((t % ATLAS.cols) + u / 16) / ATLAS.cols, 1 - (Math.floor(t / ATLAS.cols) + v / 16) / ATLAS.lignes];
+}
+function styleIcone(el, p) {
+  el.style.background = p.couleur;
+  const t = ATLAS && p.modele && icone(p.modele);
+  if (!t) return;
+  el.style.backgroundImage = 'url(/api/atlas.png)';
+  el.style.backgroundSize = `${ATLAS.cols * 100}% ${ATLAS.lignes * 100}%`;
+  el.style.backgroundPosition = `${(t % ATLAS.cols) / (ATLAS.cols - 1) * 100}% ${Math.floor(t / ATLAS.cols) / Math.max(1, ATLAS.lignes - 1) * 100}%`;
+  el.style.imageRendering = 'pixelated';
+}
+function icone(m) {
+  for (const part of m) for (const e of part.el) for (const d of ['north', 'south', 'up', 'east']) if (e.faces[d] && e.faces[d][0]) return e.faces[d][0];
+  return 0;
+}
 
 const solMesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000),
   new THREE.MeshBasicMaterial({ color: '#6f9e45', map: TEX.clone() }));
@@ -110,7 +150,7 @@ function cache(x, y, z, o, k) { // la face tournée vers (x,y,z) est-elle caché
   if (!k2) return false;
   const p = pal[k2 - 1];
   if (p.opaque) return ordre[i] <= o;
-  return k2 === k && p.transparent;
+  return p.transparent && pal[k - 1].nom === p.nom;
 }
 const TEINTE = [[0.6, 0.6], [1, 0.5], [0.8, 0.8]]; // [axe][+,-]
 const COINS_P = [[0, 0], [1, 0], [1, 1], [0, 1]], COINS_N = [[0, 0], [0, 1], [1, 1], [1, 0]];
@@ -120,6 +160,82 @@ function couleur(hex) {
   return couleurs.get(hex);
 }
 function hash(x, y, z) { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// --- vrais modèles Minecraft (elements des fichiers models/block/*.json)
+const DIRS = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
+function coinsFace(d, f, t) { // [haut-gauche, bas-gauche, bas-droite, haut-droite] vus de l'extérieur
+  const [x0, y0, z0] = f, [x1, y1, z1] = t;
+  switch (d) {
+    case 'north': return [[x1, y1, z0], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0]];
+    case 'south': return [[x0, y1, z1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1]];
+    case 'west': return [[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]];
+    case 'east': return [[x1, y1, z1], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0]];
+    case 'up': return [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]];
+    default: return [[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]];
+  }
+}
+function uvDefaut(d, f, t) {
+  const [x0, y0, z0] = f, [x1, y1, z1] = t;
+  return { north: [16 - x1, 16 - y1, 16 - x0, 16 - y0], south: [x0, 16 - y1, x1, 16 - y0],
+    west: [z0, 16 - y1, z1, 16 - y0], east: [16 - z1, 16 - y1, 16 - z0, 16 - y0],
+    up: [x0, z0, x1, z1], down: [x0, 16 - z1, x1, 16 - z0] }[d];
+}
+function tourner(p, axe, deg, c) { // rotation autour d'un axe passant par c
+  if (!deg) return p;
+  const r = deg * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+  const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
+  if (axe === 'x') return [p[0], y * cs - z * sn + c[1], y * sn + z * cs + c[2]];
+  if (axe === 'y') return [x * cs + z * sn + c[0], p[1], -x * sn + z * cs + c[2]];
+  return [x * cs - y * sn + c[0], x * sn + y * cs + c[1], p[2]];
+}
+const CENTRE = [8, 8, 8], ZERO = [0, 0, 0];
+function emettreModele(b, x, y, z, p, k, o) {
+  const tint = p.teinte ? couleur(p.teinte) : null;
+  for (const part of p.modele) for (const e of part.el) {
+    const r = e.rot;
+    for (const d in e.faces) {
+      const [t, uvF, cull, teint, rotF] = e.faces[d];
+      let n = DIRS[d];
+      n = tourner(tourner(n, 'x', -part.x, ZERO), 'y', -part.y, ZERO).map(Math.round);
+      if (cull) {
+        const c = tourner(tourner(DIRS[cull], 'x', -part.x, ZERO), 'y', -part.y, ZERO).map(Math.round);
+        if (cache(x + c[0], y + c[1], z + c[2], o, k)) continue;
+      }
+      const uv = uvF || uvDefaut(d, e.de, e.a);
+      const uvs = [[uv[0], uv[1]], [uv[0], uv[3]], [uv[2], uv[3]], [uv[2], uv[1]]];
+      const dec = ((rotF || 0) / 90) | 0;
+      let ombre = 1;
+      if (e.ombre !== false) ombre = n[1] > 0 ? 1 : n[1] < 0 ? 0.5 : n[2] ? 0.8 : 0.6;
+      const tt = teint && tint ? tint : null;
+      const base = b.p.length / 3, ao = [];
+      const coins = coinsFace(d, e.de, e.a);
+      for (let c = 0; c < 4; c++) {
+        let q = coins[c];
+        if (r) q = tourner(q, r.axis, r.angle, r.origin);
+        q = tourner(tourner(q, 'x', -part.x, CENTRE), 'y', -part.y, CENTRE);
+        b.p.push(x + q[0] / 16, y + q[1] / 16, z + q[2] / 16);
+        let f = 3;
+        if (p.opaque && cull) { // occlusion ambiante des cubes pleins
+          const a = n[0] ? 0 : n[1] ? 1 : 2, u = (a + 1) % 3, v = (a + 2) % 3;
+          const nb = [x + n[0], y + n[1], z + n[2]];
+          const cu = q[u] > 8, cv = q[v] > 8;
+          const s1 = [...nb], s2 = [...nb]; s1[u] += cu ? 1 : -1; s2[v] += cv ? 1 : -1;
+          const cc = [...s1]; cc[v] += cv ? 1 : -1;
+          const a1 = plein(...s1), a2 = plein(...s2);
+          f = a1 && a2 ? 0 : 3 - a1 - a2 - plein(...cc);
+        }
+        ao.push(f);
+        const l = ombre * OMBRE[f];
+        if (tt) b.c.push(tt.r * l, tt.g * l, tt.b * l); else b.c.push(l, l, l);
+        const [uu, vv] = uvs[(c + dec) % 4];
+        b.u.push(...uvAtlas(t, uu, vv));
+        b.o.push(o);
+      }
+      if (ao[0] + ao[2] < ao[1] + ao[3]) b.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+      else b.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+}
 
 function construireTroncon(cx, cz) {
   const B = [{ p: [], c: [], u: [], o: [], i: [] }, { p: [], c: [], u: [], o: [], i: [] }];
@@ -131,7 +247,9 @@ function construireTroncon(cx, cz) {
         if (!k) continue;
         const p = pal[k - 1];
         if (p.vide) continue;
-        const o = ordre[id], b = B[p.transparent ? 1 : 0];
+        const o = ordre[id];
+        if (ATLAS && p.modele) { emettreModele(B[p.translucide ? 1 : 0], x, y, z, p, k, o); continue; }
+        const b = B[(ATLAS ? p.translucide : p.transparent) ? 1 : 0];
         const col = couleur(p.couleur), j = (p.lumiere ? 1.25 : 0.93) + hash(x, y, z) * 0.12;
         const pos = [x, y, z];
         const boites = p.boites, entier = boites.length === 1 && boites[0][4] === 1 && boites[0][0] === 0 &&
@@ -158,7 +276,7 @@ function construireTroncon(cx, cz) {
               ao.push(f);
               const t = TEINTE[a][s > 0 ? 0 : 1] * j * OMBRE[f];
               b.c.push(col.r * t, col.g * t, col.b * t);
-              b.u.push(q[u], q[v]);
+              if (ATLAS) b.u.push(...uvAtlas(0, q[u] * 16, q[v] * 16)); else b.u.push(q[u], q[v]);
               b.o.push(o);
             }
             if (ao[0] + ao[2] < ao[1] + ao[3]) b.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
@@ -360,7 +478,7 @@ function dessinerBarre() {
     const b = document.createElement('button');
     b.className = 'case' + (n === choisie ? ' choisie' : '');
     const inf = id && infosCache.get(id);
-    b.style.background = inf ? inf.couleur : '#2a2e35';
+    if (inf) styleIcone(b, inf); else b.style.background = '#2a2e35';
     b.title = inf ? inf.nom : 'vide';
     b.innerHTML = `<span>${n + 1}</span>`;
     b.onclick = () => { choisie = n; dessinerBarre(); };
@@ -380,7 +498,7 @@ function dessinerNuancier(projet = []) {
     vus.add(p.nom);
     if (!infosCache.has(p.id)) infosCache.set(p.id, p);
     const b = document.createElement('button');
-    b.className = 'pastille'; b.style.background = p.couleur; b.title = p.nom;
+    b.className = 'pastille'; styleIcone(b, p); b.title = p.nom;
     b.setAttribute('aria-label', p.nom);
     b.onclick = () => mettreEnBarre(p.id);
     n.appendChild(b);
@@ -653,6 +771,8 @@ async function listes() {
 }
 async function demarrer() {
   const l = await listes();
+  await chargerAtlas(l.textures).catch((e) => console.warn(e));
+  afficherTextures(l.textures);
   for (const [id, vals] of [['type', l.types], ['style', l.styles], ['taille', l.tailles]])
     $(id).replaceChildren(...vals.map((v) => new Option(v, v)));
   $('type').value = 'village'; $('style').value = 'medieval'; $('taille').value = 'moyen';
@@ -661,6 +781,14 @@ async function demarrer() {
   phraseDepuisChoix();
   await generer($('phrase').value);
 }
+function afficherTextures(t) {
+  $('textures-etat').textContent = t.actif ? 'Vrais blocs : ' + t.source : 'Couleurs approchées. ' + (t.erreur || '');
+}
+$('textures-ok').onclick = () => occupe($('textures-ok'), async () => {
+  const t = await api('/api/textures', { chemin: $('textures-chemin').value });
+  afficherTextures(t);
+  if (t.actif) location.reload();
+});
 redimensionner();
 requestAnimationFrame(boucle);
 demarrer().catch((e) => etat(e.message, true));

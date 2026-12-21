@@ -28,11 +28,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import blocks as B
-from . import demande, export, gen, plan, render
+from . import demande, export, gen, plan, render, textures
 from .styles import STYLES
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
 PROJETS_DIR = os.path.join(plan.ROOT, "projets")
+REGLAGES = os.path.join(plan.ROOT, ".atelier.json")  # chemin des textures choisi (non versionné)
+RES = None       # textures.Ressources du jeu installé, ou None (couleurs approchées)
+RES_ERREUR = ""
 SORTIE_DIR = os.path.join(plan.ROOT, "build")
 
 # Blocs proposés d'office dans la palette de l'éditeur (en plus de ceux du projet)
@@ -119,8 +122,16 @@ def info_bloc(texte):
     bx = [list(x) for x in boites(b)]
     vide = b.name in ("air", "cave_air", "void_air", "structure_void")
     transp = any(t in b.name for t in ("glass", "water", "leaves", "ice"))
+    opaque = not vide and bx == [list(PLEIN)] and render._opaque(b)
+    modele = None
+    if RES and not vide:
+        modele = RES.bloc(b.name, b.props)
+        if modele:
+            opaque = textures.plein(modele) and not transp and "leaves" not in b.name
     return {"id": b.full(), "nom": b.name, "couleur": "#%02x%02x%02x" % c, "boites": bx,
-            "vide": vide, "opaque": not vide and bx == [list(PLEIN)] and render._opaque(b),
+            "modele": modele, "teinte": textures.teinte(b.name),
+            "translucide": any(t in b.name for t in textures.TRANSLUCIDE),
+            "vide": vide, "opaque": opaque,
             "transparent": transp, "fluide": b.name in ("water", "lava"),
             "lumiere": any(t in b.name for t in ("lantern", "torch", "glowstone", "lamp", "campfire")),
             "dirige": "facing" in b.props,
@@ -166,6 +177,7 @@ def depuis_json(d):
 # --- actions -------------------------------------------------------------------------
 def generer(phrase):
     v, d = demande.generer(phrase)
+    v.connect_all()  # vitres, barrières et murets reliés comme dans le jeu
     j = vers_json(v)
     j["compris"] = d
     return j
@@ -179,7 +191,7 @@ def ouvrir(nom):
         d["infos"] = [info_bloc(x) for x in d["palette"]]
         return d
     v = plan.load(nom)  # modèle YAML de modeles/
-    return vers_json(v)
+    return vers_json(v.connect_all())
 
 
 def enregistrer(d):
@@ -210,13 +222,44 @@ def exporter(d, publier=False):
             "fichiers": sorted(os.listdir(out)), "commande": f"/function construction:{nom}"}
 
 
+def charger_textures(choix=None):
+    """Charge les blocs du jeu installé (ou du jar / resource pack choisi)."""
+    global RES, RES_ERREUR
+    if choix is None and os.path.exists(REGLAGES):
+        with open(REGLAGES, encoding="utf-8") as f:
+            choix = json.load(f).get("textures") or None
+    try:
+        RES, RES_ERREUR = textures.Ressources.auto(choix), ""
+        if RES is None:
+            RES_ERREUR = "Minecraft introuvable sur ce PC (lance le jeu une fois en 1.21.1, ou choisis un .jar / resource pack)"
+    except Exception as e:  # noqa: BLE001
+        RES, RES_ERREUR = None, f"textures illisibles : {e}"
+    return etat_textures()
+
+
+def etat_textures():
+    if RES:
+        return {"actif": True, "source": RES.description(), "atlas": RES.info_atlas()}
+    return {"actif": False, "erreur": RES_ERREUR}
+
+
+def choisir_textures(d):
+    chemin = (d.get("chemin") or "").strip().strip('"') or None
+    if chemin and not os.path.exists(chemin):
+        raise ValueError(f"introuvable : {chemin}")
+    with open(REGLAGES, "w", encoding="utf-8") as f:
+        json.dump({"textures": chemin}, f)
+    return charger_textures(chemin)
+
+
 def liste():
     projets = sorted(os.path.splitext(os.path.basename(p))[0]
                      for p in glob.glob(os.path.join(PROJETS_DIR, "*.json")))
     modeles = sorted(os.path.splitext(os.path.basename(p))[0]
                      for p in glob.glob(os.path.join(plan.MODEL_DIR, "**", "*.yaml"), recursive=True))
     return {"projets": projets, "modeles": modeles, "styles": list(STYLES),
-            "types": list(gen.TYPES), "tailles": ["petit", "moyen", "grand", "immense"]}
+            "types": list(gen.TYPES), "tailles": ["petit", "moyen", "grand", "immense"],
+            "textures": etat_textures()}
 
 
 def tous_les_blocs():
@@ -255,6 +298,8 @@ class Gestion(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == "/api/liste":
             return self._api(liste)
+        if u.path == "/api/atlas.png" and RES:
+            return self._envoyer(200, RES.atlas_png, "image/png")
         if u.path == "/api/blocs":
             return self._api(tous_les_blocs)
         if u.path == "/api/bloc":
@@ -278,6 +323,8 @@ class Gestion(BaseHTTPRequestHandler):
             return self._envoyer(400, {"erreur": "JSON illisible"})
         if u.path == "/api/enregistrer":
             return self._api(enregistrer, d)
+        if u.path == "/api/textures":
+            return self._api(choisir_textures, d)
         if u.path == "/api/exporter":
             return self._api(exporter, d, bool(d.get("publier")))
         self._envoyer(404, {"erreur": "introuvable"})
@@ -305,6 +352,8 @@ def _fenetre(url):
 
 
 def lancer(port=8765, ouvrir_fenetre=True):
+    t = charger_textures()
+    print("Blocs : " + (f"textures de {t['source']}" if t["actif"] else f"couleurs approchées ({t['erreur']})"))
     srv = ThreadingHTTPServer(("127.0.0.1", port), Gestion)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     print(f"Éditeur ouvert sur {url}  (Ctrl+C pour quitter)")

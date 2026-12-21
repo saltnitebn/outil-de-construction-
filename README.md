@@ -20,7 +20,13 @@ Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
 - **Exporter pour Minecraft** : `.schem` + datapack zippé dans `build/<nom>/` ; **Publier** les range dans `schemas_de_construction/`.
 
 Rien à installer en plus : serveur local en Python standard (`mcbuild/app.py`), rendu 3D three.js inclus
-(`mcbuild/app/three.min.js`, licence MIT), aucun accès internet nécessaire. Couleurs approchées, pas les textures du jeu.
+(`mcbuild/app/three.min.js`, licence MIT), aucun accès internet nécessaire.
+
+**Vrais blocs Minecraft** : au lancement, l'atelier cherche le jeu installé (`.minecraft/versions/1.21.1/1.21.1.jar`,
+sinon la version la plus récente) et lit ses blockstates, modèles 3D et textures : escaliers, barrières, portes,
+vitres, plantes, herbe et feuilles teintées s'affichent comme dans le jeu. On peut aussi choisir un autre `.jar` ou
+un resource pack (section « Apparence des blocs »). Rien n'est copié dans ce dépôt (textures © Mojang) ; sans jeu
+trouvé, couleurs approchées. Coffres, lits, panneaux et bannières (dessinés à part par le jeu) restent en couleur.
 
 ## Mode rapide : une phrase → une construction en ~1 s
 ```bash
@@ -59,7 +65,7 @@ Version cible : Java 1.21.1 (`DATA_VERSION`/`PACK_FORMAT` dans `mcbuild/export.p
 - `mcbuild/blocks.py` : validation des ids et propriétés (registre 1.21.1), rotation, connexions des clôtures.
 - `mcbuild/export.py` : `.schem` (Sponge v2), structure `.nbt`, datapack.
 - `mcbuild/render.py` : aperçu PNG pour vérifier sans lancer le jeu.
-- `mcbuild/app.py` + `mcbuild/app/` : l'atelier 3D (serveur local + interface).
+- `mcbuild/app.py` + `mcbuild/app/` : l'atelier 3D (serveur local + interface) ; `mcbuild/textures.py` lit les modèles et textures du jeu installé.
 
 ## Pourquoi pas un outil existant
 - **Arnis** génère des villes réelles depuis OpenStreetMap : pas de plans sur mesure ni d'intérieurs.
