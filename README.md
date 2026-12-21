@@ -79,3 +79,13 @@ Version cible : Java 1.21.1 (`DATA_VERSION`/`PACK_FORMAT` dans `mcbuild/export.p
 - **Arnis** génère des villes réelles depuis OpenStreetMap : pas de plans sur mesure ni d'intérieurs.
 - **WorldPainter / Terra** : terrain et biomes procéduraux, pas de bâtiments bloc par bloc.
 - **WorldEdit, Litematica, structures vanilla** : on les réutilise comme *formats de sortie* (`.schem`, `.nbt`) au lieu de réinventer la pose de blocs.
+
+## Bâtisses de référence
+
+`references/batisses.yaml` : base de vrais bâtiments (châteaux, palais, villes, temples…) proposés par lots et triés par Nathan. On ne s'inspire que de ceux en `statut: valide`.
+
+```
+python -m mcbuild references                     # toutes les validées
+python -m mcbuild references --famille chateau   # filtre (chateau, palais, village, religieux…)
+python -m mcbuild references --tout              # avec les refusées
+```

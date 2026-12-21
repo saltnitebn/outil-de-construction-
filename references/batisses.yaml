@@ -1,0 +1,445 @@
+# Base de bâtisses de référence : bâtiments RÉELS, triés par Nathan.
+# Règle : on ne s'inspire QUE des entrées statut: valide. Les refusées restent ici pour connaître ses goûts.
+# famille : chateau, palais, ville_medievale, village, port, pont, religieux, monument, campagne
+# Ajouter un lot : nouvelles entrées avec lot: N ; statut: a_juger tant qu'il n'a pas répondu.
+batisses:
+  - id: pfister
+    nom: "Maison Pfister"
+    lieu: "Colmar, France"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://gpsmycity.com/attractions/maison-pfister-(pfister-house)-61139.html"
+    lot: 1
+    statut: valide
+  - id: ploenlein
+    nom: "Plönlein"
+    lieu: "Rothenburg ob der Tauber, Allemagne"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://www.locationscout.net/germany/20538-ploenlein-rothenburg-ob-der-tauber"
+    lot: 1
+    statut: valide
+  - id: borgund
+    nom: "Église en bois debout de Borgund"
+    lieu: "Norvège"
+    famille: religieux
+    region: nordique
+    source: "https://en.wikipedia.org/wiki/Borgund_Stave_Church"
+    lot: 1
+    statut: valide
+  - id: shirakawago
+    nom: "Fermes gasshō-zukuri de Shirakawa-gō"
+    lieu: "Japon"
+    famille: village
+    region: japon
+    source: "https://www.mlit.go.jp/tagengo-db/common/001548797.docx"
+    lot: 1
+    statut: valide
+  - id: eltz
+    nom: "Burg Eltz"
+    lieu: "Rhénanie-Palatinat, Allemagne"
+    famille: chateau
+    region: europe_ouest
+    source: "https://www.wikiwand.com/en/Burg_Eltz"
+    lot: 1
+    statut: valide
+  - id: neuschwanstein
+    nom: "Château de Neuschwanstein"
+    lieu: "Bavière, Allemagne"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Neuschwanstein_Castle"
+    lot: 2
+    statut: valide
+  - id: hohenzollern
+    nom: "Château de Hohenzollern"
+    lieu: "Bade-Wurtemberg, Allemagne"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Hohenzollern_Castle"
+    lot: 2
+    statut: valide
+  - id: msm
+    nom: "Mont-Saint-Michel"
+    lieu: "Normandie, France"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Mont-Saint-Michel"
+    lot: 2
+    statut: valide
+  - id: chambord
+    nom: "Château de Chambord"
+    lieu: "Loir-et-Cher, France"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Château_de_Chambord"
+    lot: 2
+    statut: valide
+  - id: bran
+    nom: "Château de Bran"
+    lieu: "Transylvanie, Roumanie"
+    famille: chateau
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Bran_Castle"
+    lot: 2
+    statut: valide
+  - id: peles
+    nom: "Château de Peleș"
+    lieu: "Sinaia, Roumanie"
+    famille: palais
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Peleș_Castle"
+    lot: 2
+    statut: valide
+  - id: segovia
+    nom: "Alcazar de Ségovie"
+    lieu: "Castille, Espagne"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Alcázar_of_Segovia"
+    lot: 2
+    statut: valide
+  - id: pena
+    nom: "Palais de Pena"
+    lieu: "Sintra, Portugal"
+    famille: palais
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Pena_Palace"
+    lot: 2
+    statut: valide
+  - id: chenonceau
+    nom: "Château de Chenonceau"
+    lieu: "Touraine, France"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Château_de_Chenonceau"
+    lot: 2
+    statut: valide
+  - id: carcassonne
+    nom: "Cité de Carcassonne"
+    lieu: "Aude, France"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Cité_de_Carcassonne"
+    lot: 2
+    statut: valide
+  - id: lichtenstein
+    nom: "Château de Lichtenstein"
+    lieu: "Souabe, Allemagne"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Lichtenstein_Castle_(Württemberg)"
+    lot: 2
+    statut: refuse
+  - id: eileandonan
+    nom: "Eilean Donan"
+    lieu: "Écosse"
+    famille: chateau
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Eilean_Donan"
+    lot: 2
+    statut: refuse
+  - id: krumlov
+    nom: "Château de Český Krumlov"
+    lieu: "Bohême, Tchéquie"
+    famille: chateau
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Český_Krumlov_Castle"
+    lot: 2
+    statut: refuse
+  - id: hallstatt
+    nom: "Hallstatt"
+    lieu: "Autriche"
+    famille: village
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Hallstatt"
+    lot: 2
+    statut: valide
+  - id: bryggen
+    nom: "Bryggen"
+    lieu: "Bergen, Norvège"
+    famille: port
+    region: nordique
+    source: "https://en.wikipedia.org/wiki/Bryggen"
+    lot: 2
+    statut: valide
+  - id: colmar
+    nom: "Petite Venise de Colmar"
+    lieu: "Alsace, France"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Colmar"
+    lot: 2
+    statut: valide
+  - id: riquewihr
+    nom: "Riquewihr"
+    lieu: "Alsace, France"
+    famille: village
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Riquewihr"
+    lot: 2
+    statut: valide
+  - id: bamberg
+    nom: "Ancien hôtel de ville de Bamberg"
+    lieu: "Bavière, Allemagne"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Old_Town_Hall_(Bamberg)"
+    lot: 2
+    statut: refuse
+  - id: quedlinburg
+    nom: "Quedlinbourg"
+    lieu: "Saxe-Anhalt, Allemagne"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Quedlinburg"
+    lot: 2
+    statut: valide
+  - id: tallinn
+    nom: "Vieille ville de Tallinn"
+    lieu: "Estonie"
+    famille: ville_medievale
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Tallinn_Old_Town"
+    lot: 2
+    statut: valide
+  - id: bruges
+    nom: "Beffroi de Bruges"
+    lieu: "Belgique"
+    famille: ville_medievale
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Belfry_of_Bruges"
+    lot: 2
+    statut: refuse
+  - id: pontevecchio
+    nom: "Ponte Vecchio"
+    lieu: "Florence, Italie"
+    famille: pont
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Ponte_Vecchio"
+    lot: 2
+    statut: refuse
+  - id: charles
+    nom: "Pont Charles"
+    lieu: "Prague, Tchéquie"
+    famille: pont
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Charles_Bridge"
+    lot: 2
+    statut: valide
+  - id: kinderdijk
+    nom: "Moulins de Kinderdijk"
+    lieu: "Pays-Bas"
+    famille: campagne
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Mill_network_at_Kinderdijk-Elshout"
+    lot: 2
+    statut: refuse
+  - id: kizhi
+    nom: "Enclos de Kizhi"
+    lieu: "Carélie, Russie"
+    famille: religieux
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Kizhi_Pogost"
+    lot: 2
+    statut: refuse
+  - id: stbasil
+    nom: "Cathédrale Saint-Basile"
+    lieu: "Moscou, Russie"
+    famille: religieux
+    region: europe_est
+    source: "https://en.wikipedia.org/wiki/Saint_Basil's_Cathedral"
+    lot: 2
+    statut: refuse
+  - id: cologne
+    nom: "Cathédrale de Cologne"
+    lieu: "Allemagne"
+    famille: religieux
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Cologne_Cathedral"
+    lot: 2
+    statut: valide
+  - id: notredame
+    nom: "Notre-Dame de Paris"
+    lieu: "France"
+    famille: religieux
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Notre-Dame_de_Paris"
+    lot: 2
+    statut: valide
+  - id: sagrada
+    nom: "Sagrada Família"
+    lieu: "Barcelone, Espagne"
+    famille: religieux
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Sagrada_Família"
+    lot: 2
+    statut: refuse
+  - id: westminster
+    nom: "Palais de Westminster"
+    lieu: "Londres, Royaume-Uni"
+    famille: palais
+    region: europe_ouest
+    source: "https://en.wikipedia.org/wiki/Palace_of_Westminster"
+    lot: 2
+    statut: valide
+  - id: hagia
+    nom: "Sainte-Sophie"
+    lieu: "Istanbul, Turquie"
+    famille: religieux
+    region: orient
+    source: "https://en.wikipedia.org/wiki/Hagia_Sophia"
+    lot: 2
+    statut: valide
+  - id: alhambra
+    nom: "Alhambra"
+    lieu: "Grenade, Espagne"
+    famille: palais
+    region: orient
+    source: "https://en.wikipedia.org/wiki/Alhambra"
+    lot: 2
+    statut: refuse
+  - id: isfahan
+    nom: "Mosquée du Shah"
+    lieu: "Ispahan, Iran"
+    famille: religieux
+    region: orient
+    source: "https://en.wikipedia.org/wiki/Shah_Mosque_(Isfahan)"
+    lot: 2
+    statut: valide
+  - id: khazneh
+    nom: "Al-Khazneh, Pétra"
+    lieu: "Jordanie"
+    famille: monument
+    region: orient
+    source: "https://en.wikipedia.org/wiki/Al-Khazneh"
+    lot: 2
+    statut: valide
+  - id: aitbenhaddou
+    nom: "Aït-ben-Haddou"
+    lieu: "Maroc"
+    famille: village
+    region: orient
+    source: "https://en.wikipedia.org/wiki/Aït_Benhaddou"
+    lot: 2
+    statut: valide
+  - id: djenne
+    nom: "Grande mosquée de Djenné"
+    lieu: "Mali"
+    famille: religieux
+    region: afrique
+    source: "https://en.wikipedia.org/wiki/Great_Mosque_of_Djenné"
+    lot: 2
+    statut: valide
+  - id: tajmahal
+    nom: "Taj Mahal"
+    lieu: "Agra, Inde"
+    famille: monument
+    region: asie_sud
+    source: "https://en.wikipedia.org/wiki/Taj_Mahal"
+    lot: 2
+    statut: valide
+  - id: angkor
+    nom: "Angkor Vat"
+    lieu: "Cambodge"
+    famille: religieux
+    region: asie_sud
+    source: "https://en.wikipedia.org/wiki/Angkor_Wat"
+    lot: 2
+    statut: valide
+  - id: watarun
+    nom: "Wat Arun"
+    lieu: "Bangkok, Thaïlande"
+    famille: religieux
+    region: asie_sud
+    source: "https://en.wikipedia.org/wiki/Wat_Arun"
+    lot: 2
+    statut: valide
+  - id: himeji
+    nom: "Château de Himeji"
+    lieu: "Japon"
+    famille: chateau
+    region: japon
+    source: "https://en.wikipedia.org/wiki/Himeji_Castle"
+    lot: 2
+    statut: valide
+  - id: matsumoto
+    nom: "Château de Matsumoto"
+    lieu: "Japon"
+    famille: chateau
+    region: japon
+    source: "https://en.wikipedia.org/wiki/Matsumoto_Castle"
+    lot: 2
+    statut: valide
+  - id: kinkakuji
+    nom: "Kinkaku-ji"
+    lieu: "Kyoto, Japon"
+    famille: religieux
+    region: japon
+    source: "https://en.wikipedia.org/wiki/Kinkaku-ji"
+    lot: 2
+    statut: valide
+  - id: kiyomizu
+    nom: "Kiyomizu-dera"
+    lieu: "Kyoto, Japon"
+    famille: religieux
+    region: japon
+    source: "https://en.wikipedia.org/wiki/Kiyomizu-dera"
+    lot: 2
+    statut: valide
+  - id: forbidden
+    nom: "Cité interdite"
+    lieu: "Pékin, Chine"
+    famille: palais
+    region: chine_coree
+    source: "https://en.wikipedia.org/wiki/Forbidden_City"
+    lot: 2
+    statut: valide
+  - id: potala
+    nom: "Palais du Potala"
+    lieu: "Lhassa, Tibet"
+    famille: palais
+    region: chine_coree
+    source: "https://en.wikipedia.org/wiki/Potala_Palace"
+    lot: 2
+    statut: valide
+  - id: hanging
+    nom: "Temple suspendu"
+    lieu: "Shanxi, Chine"
+    famille: religieux
+    region: chine_coree
+    source: "https://en.wikipedia.org/wiki/Hanging_Temple"
+    lot: 2
+    statut: refuse
+  - id: tulou
+    nom: "Tulou du Fujian"
+    lieu: "Chine"
+    famille: village
+    region: chine_coree
+    source: "https://en.wikipedia.org/wiki/Fujian_tulou"
+    lot: 2
+    statut: refuse
+  - id: gyeongbok
+    nom: "Gyeongbokgung"
+    lieu: "Séoul, Corée"
+    famille: palais
+    region: chine_coree
+    source: "https://en.wikipedia.org/wiki/Gyeongbokgung"
+    lot: 2
+    statut: valide
+  - id: oia
+    nom: "Oia, Santorin"
+    lieu: "Grèce"
+    famille: village
+    region: mediterranee
+    source: "https://en.wikipedia.org/wiki/Oia,_Greece"
+    lot: 2
+    statut: valide
+  - id: meteora
+    nom: "Météores"
+    lieu: "Thessalie, Grèce"
+    famille: religieux
+    region: mediterranee
+    source: "https://en.wikipedia.org/wiki/Meteora"
+    lot: 2
+    statut: refuse

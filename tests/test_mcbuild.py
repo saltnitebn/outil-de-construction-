@@ -108,3 +108,12 @@ def test_textures_du_jeu(tmp_path):
     assert m[0]["el"][0]["faces"]["up"][0] == r.tuiles["stone"] == 1 and textures.plein(m)
     assert r.bloc("oak_log", {"axis": "x"})[0]["x"] == 90
     assert Image.open(io.BytesIO(r.atlas_png)).size == (64 * 16, 16)
+
+
+def test_references():
+    from mcbuild import references
+    tout = references.charger()
+    ids = [b["id"] for b in tout]
+    assert len(ids) == len(set(ids))
+    assert all(b["statut"] in ("valide", "refuse", "a_juger") for b in tout)
+    assert len(references.valides()) == 41
