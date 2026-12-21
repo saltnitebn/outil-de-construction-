@@ -79,4 +79,5 @@ def datapack(vols, out_dir):
         n = v.meta["nom"]
         structure(v, os.path.join(sdir, f"{n}.nbt"))
         with open(os.path.join(fdir, f"{n}.mcfunction"), "w") as f:
-            f.write(f"place template {NAMESPACE}:{n} ~ ~ ~\n")
+            dy = "-1" if v.meta.get("sol") else ""  # y=0 = couche du sol
+            f.write(f"place template {NAMESPACE}:{n} ~ ~{dy} ~\n")
