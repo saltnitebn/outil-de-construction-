@@ -71,7 +71,7 @@ def test_atelier_aller_retour(tmp_path, monkeypatch):
     d = app.generer("maison medieval petit")
     v = app.depuis_json(d)
     v0, _ = __import__("mcbuild.demande", fromlist=["x"]).generer("maison medieval petit")
-    assert v.size == v0.size and v.cells == v0.cells
+    assert v.size == v0.size and v.cells == v0.connect_all().cells
     st = app.info_bloc("oak_stairs[facing=north]")
     assert st["boites"][1] == [0, 0.5, 0, 1, 1, 0.5] and not st["opaque"]
     assert app.info_bloc("stone")["opaque"] and app.info_bloc("water")["traversable"]
@@ -79,3 +79,32 @@ def test_atelier_aller_retour(tmp_path, monkeypatch):
     r = app.exporter(dict(d, nom="essai atelier"))
     assert r["nom"] == "essai_atelier" and "essai_atelier.schem" in r["fichiers"]
     assert "essai_atelier_datapack.zip" in r["fichiers"]
+
+
+def test_textures_du_jeu(tmp_path):
+    """Lecture d'un .jar (factice) : blockstate -> modèle hérité -> faces texturées dans l'atlas."""
+    import io
+    import json
+    import zipfile
+    from PIL import Image
+    from mcbuild import textures
+    jar = tmp_path / ".minecraft/versions/1.21.1/1.21.1.jar"
+    jar.parent.mkdir(parents=True)
+    png = io.BytesIO(); Image.new("RGBA", (16, 32), (120, 120, 120, 255)).save(png, "PNG")
+    ns = "assets/minecraft/"
+    with zipfile.ZipFile(jar, "w") as z:
+        z.writestr(ns + "blockstates/stone.json", json.dumps({"variants": {"": {"model": "minecraft:block/stone"}}}))
+        z.writestr(ns + "blockstates/oak_log.json", json.dumps({"variants": {
+            "axis=y": {"model": "block/stone"}, "axis=x": {"model": "block/stone", "x": 90, "y": 90}}}))
+        z.writestr(ns + "models/block/stone.json", json.dumps({"parent": "block/cube_all", "textures": {"all": "block/stone"}}))
+        z.writestr(ns + "models/block/cube_all.json", json.dumps({"parent": "block/cube", "textures": {
+            k: "#all" for k in ("up", "down", "north", "south", "east", "west")}}))
+        z.writestr(ns + "models/block/cube.json", json.dumps({"elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+            d: {"texture": "#" + d, "cullface": d} for d in ("up", "down", "north", "south", "east", "west")}}]}))
+        z.writestr(ns + "textures/block/stone.png", png.getvalue())
+    assert textures.trouver_jar([str(tmp_path / ".minecraft")]) == str(jar)
+    r = textures.Ressources([str(jar)])
+    m = r.bloc("stone", {})
+    assert m[0]["el"][0]["faces"]["up"][0] == r.tuiles["stone"] == 1 and textures.plein(m)
+    assert r.bloc("oak_log", {"axis": "x"})[0]["x"] == 90
+    assert Image.open(io.BytesIO(r.atlas_png)).size == (64 * 16, 16)
