@@ -3,6 +3,22 @@ Générateur de constructions Minecraft piloté par IA : on décrit un bâtiment
 
 **Toutes les constructions prêtes à poser : [schemas_de_construction/](schemas_de_construction/)** (plan, `.schem`, datapack, aperçus).
 
+## Mode rapide : une phrase → une construction en ~1 s
+```bash
+python -m mcbuild vite "une cathédrale baroque"            # ~1 s, datapack + .schem dans build/
+python -m mcbuild vite "village de 15 maisons nordique" --apercu   # + aperçus PNG
+python -m mcbuild vite "petite tour gothique" --publier     # rangé dans schemas_de_construction/
+python -m mcbuild vite "cathedrale style=gothique taille=immense graine=7"  # paramètres forcés
+```
+Aucune IA ni plan bloc par bloc : la phrase est lue par mots-clés (`mcbuild/demande.py`) puis un
+**générateur paramétrique** (`mcbuild/gen.py`) construit le bâtiment complet, intérieur compris.
+- Types : `maison`, `guilde` (taverne, auberge), `tour` (donjon, phare), `cathedrale` (église, chapelle, basilique), `village` (+ nombre de maisons).
+- Styles (`mcbuild/styles.py`) : `medieval`, `baroque`, `gothique`, `japonais`, `nordique`, `desert` (+ synonymes : viking, rococo, moyen âge…).
+- Tailles : `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
+- Pose : `/function construction:<nom>` place le bâtiment avec son sol (fondations, chemins) à vos pieds.
+
+Le mode lent (plans YAML ci-dessous) reste là pour les pièces uniques et les retouches détaillées.
+
 ## Utilisation
 ```bash
 pip install -r requirements.txt

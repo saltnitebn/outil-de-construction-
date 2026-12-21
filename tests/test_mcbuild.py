@@ -39,3 +39,27 @@ def test_exports(tmp_path):
     export.datapack([v], tmp_path / "dp")
     st = nbtlib.load(tmp_path / "dp/data/construction/structure/echoppe_marche.nbt")
     assert list(st["size"]) == [7, 6, 5] and len(st["blocks"]) == len(v.cells)
+
+
+def test_demande_comprise():
+    from mcbuild import demande
+    d = demande.comprendre("Fais-moi une cathédrale du temps baroque")
+    assert (d["type"], d["style"], d["taille"]) == ("cathedrale", "baroque", "grand")
+    d = demande.comprendre("un village de 15 maisons, style viking")
+    assert (d["type"], d["style"], d["n"]) == ("village", "nordique", 15)
+    assert demande.comprendre("tour style=japonais taille=petit")["taille"] == "petit"
+
+
+def test_tous_les_generateurs_rapides(tmp_path):
+    import time
+    from mcbuild import demande, gen
+    from mcbuild.styles import STYLES
+    for typ in gen.TYPES:
+        for style in STYLES:
+            t0 = time.perf_counter()
+            v, _ = demande.generer(f"{typ} {style} petit n=3")
+            assert sum(v.counts().values()) > 100
+            assert time.perf_counter() - t0 < 3
+    v, _ = demande.generer("cathedrale baroque")
+    export.datapack([v.connect_all()], str(tmp_path))
+    assert "~ ~-1 ~" in (tmp_path / "data/construction/function/cathedrale_baroque_grand.mcfunction").read_text()

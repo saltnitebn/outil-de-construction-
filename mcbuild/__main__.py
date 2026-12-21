@@ -4,6 +4,9 @@
       -> build/<nom>.schem, build/datapack/, build/<nom>_*.png
   publier <modèle...>  range plan + .schem + datapack.zip + aperçus + README
       dans schemas_de_construction/<nom>/ (pour les retrouver vite sur GitHub)
+  vite "<demande>" [--face] [--sortie build] [--apercu] [--publier]
+      « cathédrale baroque », « village de 15 maisons nordique »… : générateur
+      paramétrique, résultat en ~1 s (sans écrire de plan bloc par bloc)
   verifier            valide tous les modèles de modeles/
   liste               liste les modèles
 """
@@ -13,8 +16,9 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 
-from . import export, plan, render
+from . import demande, export, plan, render
 
 
 def _models():
@@ -30,6 +34,12 @@ def main(argv=None):
     c.add_argument("--sortie", default="build")
     pub = sub.add_parser("publier")
     pub.add_argument("modeles", nargs="+")
+    vi = sub.add_parser("vite")
+    vi.add_argument("texte", nargs="+")
+    vi.add_argument("--face", default="sud", choices=["sud", "ouest", "nord", "est"])
+    vi.add_argument("--sortie", default="build")
+    vi.add_argument("--apercu", action="store_true", help="dessiner les aperçus PNG (+1-3 s)")
+    vi.add_argument("--publier", action="store_true", help="ranger dans schemas_de_construction/")
     sub.add_parser("verifier")
     sub.add_parser("liste")
     a = ap.parse_args(argv)
@@ -49,6 +59,8 @@ def main(argv=None):
                 print(f"ERR  {os.path.basename(p)}: {e}")
         return 1 if bad else 0
 
+    if a.cmd == "vite":
+        return vite(" ".join(a.texte), a.sortie, a.face, a.apercu, a.publier)
     if a.cmd == "publier":
         for m in a.modeles:
             publish(m)
@@ -61,18 +73,40 @@ def main(argv=None):
     return 0
 
 
-def build_one(model, out, face="sud"):
-    v0 = plan.load(model)
+def vite(texte, out, face="sud", apercu=False, publier=False):
+    t0 = time.perf_counter()
+    v, d = demande.generer(texte)
+    print(f"compris : {d['type']} · style {d['style']} · taille {d['taille']}"
+          + (f" · {d['n']} maisons" if d["type"] == "village" else "") + f" · graine {d['graine']}")
+    if publier:
+        out = os.path.join(SCHEMAS_DIR, d["nom"])
+    os.makedirs(out, exist_ok=True)
+    v = finish(v, out, face, apercu or publier)
+    if publier:
+        _zip_and_readme(v, out, f"`python -m mcbuild vite \"{texte}\" --publier`")
+    else:
+        export.datapack([v], os.path.join(out, "datapack"))
+    print(f"prêt en {time.perf_counter() - t0:.1f} s -> {out}/  (/function construction:{v.meta['nom']})")
+    return 0
+
+
+def finish(v0, out, face="sud", apercu=True):
     v = v0.rotated(plan._ROT[face]).connect_all()
     v.meta = v0.meta
     n = v.meta["nom"]
     export.schem(v, os.path.join(out, f"{n}.schem"))
-    render.render(v, os.path.join(out, f"{n}_vue.png"))
-    render.render(v.rotated(3), os.path.join(out, f"{n}_vue2.png"))
-    render.render(v, os.path.join(out, f"{n}_coupe.png"), cut_y=2)
+    if apercu:
+        render.render(v, os.path.join(out, f"{n}_vue.png"))
+        render.render(v.rotated(3), os.path.join(out, f"{n}_vue2.png"))
+        render.render(v, os.path.join(out, f"{n}_coupe.png"), cut_y=2 if not v.meta.get("sol") else 3)
     top = ", ".join(f"{k}×{c}" for k, c in list(v.counts().items())[:6])
     print(f"{n}: {v.size} -> {sum(v.counts().values())} blocs ({top}…)")
     return v
+
+
+def build_one(model, out, face="sud"):
+    v0 = plan.load(model)
+    return finish(v0, out, face)
 
 
 SCHEMAS_DIR = os.path.join(plan.ROOT, "schemas_de_construction")
@@ -85,10 +119,18 @@ def publish(model):
     os.makedirs(out, exist_ok=True)
     v = build_one(src, out)
     shutil.copy(src, os.path.join(out, "plan.yaml"))
+    rel = os.path.relpath(src, plan.ROOT)
+    _zip_and_readme(v, out, f"`plan.yaml` (copie de `{rel}`, à modifier là-bas puis "
+                            f"`python -m mcbuild publier {name}`)")
+
+
+def _zip_and_readme(v, out, source):
+    name = v.meta["nom"]
     with tempfile.TemporaryDirectory() as tmp:
         export.datapack([v], tmp)
         shutil.make_archive(os.path.join(out, f"{name}_datapack"), "zip", tmp)
     w, h, l = v.size
+    cut = "y≤3" if v.meta.get("sol") else "y≤2"
     with open(os.path.join(out, "README.md"), "w", encoding="utf-8") as f:
         f.write(f"""# {name}
 
@@ -96,7 +138,7 @@ def publish(model):
 
 Taille : {w} × {h} × {l} (x × y × z), {sum(v.counts().values())} blocs. Façade au sud.
 
-| Façade | Arrière | Intérieur (coupe y≤2) |
+| Façade | Arrière | Intérieur (coupe {cut}) |
 |---|---|---|
 | ![](./{name}_vue2.png) | ![](./{name}_vue.png) | ![](./{name}_coupe.png) |
 
@@ -104,7 +146,7 @@ Taille : {w} × {h} × {l} (x × y × z), {sum(v.counts().values())} blocs. Faç
 - **Vanilla** : dézipper `{name}_datapack.zip` dans `saves/<monde>/datapacks/`, `/reload`, puis `/function construction:{name}`.
 - **WorldEdit/FAWE** : `{name}.schem` dans `config/worldedit/schematics/`, puis `//schem load {name}` et `//paste`.
 
-Source : `plan.yaml` (copie de `{os.path.relpath(src, plan.ROOT)}`, à modifier là-bas puis `python -m mcbuild publier {name}`).
+Source : {source}.
 """)
     print(f"publié dans {os.path.relpath(out, plan.ROOT)}/")
 

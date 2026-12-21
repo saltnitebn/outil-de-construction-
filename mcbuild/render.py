@@ -2,6 +2,19 @@
 from PIL import Image, ImageDraw
 
 COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
+    ("oxidized", (82, 162, 132)), ("weathered", (100, 150, 110)), ("copper", (192, 107, 79)),
+    ("calcite", (223, 224, 220)), ("quartz", (236, 230, 223)), ("gold", (246, 208, 61)),
+    ("deepslate", (72, 72, 78)), ("andesite", (132, 134, 133)), ("diorite", (188, 188, 189)),
+    ("white_concrete", (207, 213, 214)), ("bamboo", (196, 176, 82)), ("cherry", (226, 178, 172)),
+    ("sandstone", (216, 203, 155)), ("gravel", (131, 127, 126)), ("sand", (219, 207, 163)),
+    ("water", (63, 118, 228)), ("farmland", (82, 55, 35)), ("wheat", (200, 170, 60)),
+    ("carrots", (80, 140, 40)), ("potatoes", (90, 150, 50)), ("bell", (250, 210, 70)),
+    ("chain", (60, 65, 80)), ("lectern", (170, 130, 80)), ("bookshelf", (117, 94, 60)),
+    ("bed", (160, 40, 40)), ("banner", (176, 46, 38)), ("ladder", (150, 115, 65)),
+    ("lightning_rod", (192, 107, 79)), ("campfire", (230, 120, 40)), ("furnace", (110, 110, 110)),
+    ("crafting", (140, 100, 60)), ("cartography", (120, 90, 60)), ("brewing", (90, 80, 70)),
+    ("soul", (110, 220, 230)), ("purple_", (122, 42, 173)), ("cyan_", (21, 137, 145)),
+    ("coarse_dirt", (119, 85, 59)), ("mud", (140, 106, 80)),
     ("red_", (176, 46, 38)), ("white_", (233, 236, 236)), ("yellow_", (248, 197, 39)),
     ("blue_", (53, 57, 157)), ("green_", (84, 109, 27)), ("black_", (29, 29, 33)),
     ("brown_", (114, 71, 40)), ("orange_", (240, 118, 19)), ("gray_", (62, 68, 71)),
@@ -45,8 +58,17 @@ def shape(b):
     return (0, 0, 0, 1, 1, 1)
 
 
-def render(vol, path, scale=32, cut_y=None):
+_SEE = ("air", "glass", "pane", "fence", "door", "bars", "leaves", "water", "rod", "chain",
+        "lantern", "torch", "bed", "banner", "ladder", "wheat", "carrots", "potatoes", "bell")
+
+
+def _opaque(b):
+    return b is not None and shape(b) == (0, 0, 0, 1, 1, 1) and not any(t in b.name for t in _SEE)
+
+
+def render(vol, path, scale=None, cut_y=None):
     w, h, l = vol.size
+    scale = scale or max(10, min(32, int(2400 / (w + l))))
     S, C = scale, 0.866 * scale
     W = int((w + l) * C) + 2 * S
     H = int((w + l) * S * 0.5 + h * S) + 2 * S
@@ -59,6 +81,10 @@ def render(vol, path, scale=32, cut_y=None):
 
     items = [(pos, b) for pos, b in vol.cells.items()
              if b.name not in ("air", "cave_air", "structure_void") and (cut_y is None or pos[1] <= cut_y)]
+    cells = vol.cells
+    hide = lambda x, y, z: (cut_y is None or y < cut_y) and _opaque(cells.get((x, y + 1, z))) \
+        and _opaque(cells.get((x + 1, y, z))) and _opaque(cells.get((x, y, z + 1)))
+    items = [it for it in items if not hide(*it[0])]
     items.sort(key=lambda it: (it[0][0] + it[0][1] + it[0][2], it[0][1]))
     for (x, y, z), b in items:
         a0, b0, c0, a1, b1, c1 = shape(b)
