@@ -7,6 +7,8 @@
   vite "<demande>" [--face] [--sortie build] [--apercu] [--publier]
       « cathédrale baroque », « village de 15 maisons nordique »… : générateur
       paramétrique, résultat en ~1 s (sans écrire de plan bloc par bloc)
+  app [--port 8765] [--sans-fenetre]
+      application PC : éditeur 3D (construction animée, balade, pose/casse de blocs)
   verifier            valide tous les modèles de modeles/
   liste               liste les modèles
 """
@@ -40,10 +42,16 @@ def main(argv=None):
     vi.add_argument("--sortie", default="build")
     vi.add_argument("--apercu", action="store_true", help="dessiner les aperçus PNG (+1-3 s)")
     vi.add_argument("--publier", action="store_true", help="ranger dans schemas_de_construction/")
+    ap_app = sub.add_parser("app")
+    ap_app.add_argument("--port", type=int, default=8765)
+    ap_app.add_argument("--sans-fenetre", action="store_true")
     sub.add_parser("verifier")
     sub.add_parser("liste")
     a = ap.parse_args(argv)
 
+    if a.cmd == "app":
+        from . import app
+        return app.lancer(a.port, not a.sans_fenetre)
     if a.cmd == "liste":
         for p in _models():
             print(os.path.relpath(p, plan.MODEL_DIR))

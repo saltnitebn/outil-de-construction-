@@ -1,0 +1,670 @@
+// Atelier de construction : rendu 3D par blocs, construction animée, balade et édition.
+import * as THREE from './three.min.js';
+
+const $ = (id) => document.getElementById(id);
+const CH = 16;                       // taille des tronçons de maillage (x, z)
+const OMBRE = [0.55, 0.7, 0.85, 1];  // occlusion ambiante (0 = coin bouché)
+
+// ---------------------------------------------------------------- monde
+let X = 0, Y = 0, Z = 0, vox = null, ordre = null, sol = true, meta = {};
+let pal = [];                 // infos des blocs (index k-1)
+const palIndex = new Map();   // id complet -> k
+const infosCache = new Map(); // id -> info (requêtes /api/bloc)
+let coupe = Infinity;         // couper au-dessus de y
+let maxY = 1;
+
+const I = (x, y, z) => x + X * (z + Z * y);
+const dedans = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z;
+function infoA(x, y, z) {
+  if (!dedans(x, y, z) || y > coupe) return null;
+  const k = vox[I(x, y, z)];
+  return k ? pal[k - 1] : null;
+}
+const plein = (x, y, z) => { const p = infoA(x, y, z); return !!(p && p.opaque); };
+
+function ajouterPalette(info) {
+  if (palIndex.has(info.id)) return palIndex.get(info.id);
+  pal.push(info);
+  palIndex.set(info.id, pal.length);
+  return pal.length;
+}
+
+// ---------------------------------------------------------------- API
+async function api(url, corps) {
+  const r = await fetch(url, corps ? { method: 'POST', body: JSON.stringify(corps) } : undefined);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.erreur || r.statusText);
+  return d;
+}
+async function info(id) {
+  if (!infosCache.has(id)) infosCache.set(id, await api('/api/bloc?id=' + encodeURIComponent(id)));
+  return infosCache.get(id);
+}
+function etat(txt, erreur = false) { const e = $('etat'); e.textContent = txt; e.classList.toggle('erreur', erreur); }
+
+// ---------------------------------------------------------------- rendu
+const canvas = $('vue');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const CIEL = new THREE.Color('#a9cdf0');
+scene.background = CIEL;
+scene.fog = new THREE.Fog(CIEL, 150, 700);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
+camera.rotation.order = 'YXZ';
+
+function texture() { // petit grain 16×16 avec un liseré : l'aspect « bloc » sans textures du jeu
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'); const im = g.createImageData(16, 16);
+  let s = 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 256; i++) {
+    const x = i % 16, y = (i / 16) | 0;
+    let v = 215 + rnd() * 40;
+    if (x === 0 || y === 0) v *= 0.86;
+    if (x === 15 || y === 15) v *= 0.92;
+    im.data.set([v, v, v, 255], i * 4);
+  }
+  g.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const TEX = texture();
+const U = { uT: { value: 1e9 }, uChute: { value: 7 } };
+function materiau(opts) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, map: TEX, ...opts });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = U.uT; sh.uniforms.uChute = U.uChute;
+    sh.vertexShader = 'attribute float aOrdre;\nuniform float uT;\nuniform float uChute;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float tt = clamp((uT - aOrdre) / 0.45, 0.0, 1.0);
+        transformed.y += (1.0 - tt) * (1.0 - tt) * uChute;
+        if (uT < aOrdre) transformed = vec3(0.0, -10000.0, 0.0);`);
+  };
+  return m;
+}
+const MAT = materiau({});
+const MAT_T = materiau({ transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+
+const solMesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000),
+  new THREE.MeshBasicMaterial({ color: '#6f9e45', map: TEX.clone() }));
+solMesh.material.map.repeat.set(4000, 4000);
+solMesh.rotation.x = -Math.PI / 2;
+scene.add(solMesh);
+
+const surbrillance = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)),
+  new THREE.LineBasicMaterial({ color: 0x111111 }));
+surbrillance.visible = false;
+scene.add(surbrillance);
+
+// ------------------------------------------------- maillage par tronçons
+const troncons = new Map(); // "cx,cz" -> {o: Mesh, t: Mesh}
+const sales = new Set();
+
+function cache(x, y, z, o, k) { // la face tournée vers (x,y,z) est-elle cachée ?
+  if (y < 0) return true;
+  if (!dedans(x, y, z) || y > coupe) return false;
+  const i = I(x, y, z), k2 = vox[i];
+  if (!k2) return false;
+  const p = pal[k2 - 1];
+  if (p.opaque) return ordre[i] <= o;
+  return k2 === k && p.transparent;
+}
+const TEINTE = [[0.6, 0.6], [1, 0.5], [0.8, 0.8]]; // [axe][+,-]
+const COINS_P = [[0, 0], [1, 0], [1, 1], [0, 1]], COINS_N = [[0, 0], [0, 1], [1, 1], [1, 0]];
+const couleurs = new Map();
+function couleur(hex) {
+  if (!couleurs.has(hex)) couleurs.set(hex, new THREE.Color(hex));
+  return couleurs.get(hex);
+}
+function hash(x, y, z) { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+function construireTroncon(cx, cz) {
+  const B = [{ p: [], c: [], u: [], o: [], i: [] }, { p: [], c: [], u: [], o: [], i: [] }];
+  const yHaut = Math.min(Y - 1, coupe);
+  for (let y = 0; y <= yHaut; y++)
+    for (let z = cz * CH; z < Math.min(Z, cz * CH + CH); z++)
+      for (let x = cx * CH; x < Math.min(X, cx * CH + CH); x++) {
+        const id = I(x, y, z), k = vox[id];
+        if (!k) continue;
+        const p = pal[k - 1];
+        if (p.vide) continue;
+        const o = ordre[id], b = B[p.transparent ? 1 : 0];
+        const col = couleur(p.couleur), j = (p.lumiere ? 1.25 : 0.93) + hash(x, y, z) * 0.12;
+        const pos = [x, y, z];
+        const boites = p.boites, entier = boites.length === 1 && boites[0][4] === 1 && boites[0][0] === 0 &&
+          boites[0][1] === 0 && boites[0][2] === 0 && boites[0][3] === 1 && boites[0][5] === 1;
+        for (const bx of boites) {
+          const lo = [bx[0], bx[1], bx[2]], hi = [bx[3], bx[4], bx[5]];
+          for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
+            const bord = s > 0 ? hi[a] === 1 : lo[a] === 0;
+            const nb = [x, y, z]; nb[a] += s;
+            if (bord && cache(nb[0], nb[1], nb[2], o, k)) continue;
+            const u = (a + 1) % 3, v = (a + 2) % 3, coins = s > 0 ? COINS_P : COINS_N;
+            const base = b.p.length / 3, ao = [];
+            for (const [cu, cv] of coins) {
+              const q = [0, 0, 0];
+              q[a] = s > 0 ? hi[a] : lo[a]; q[u] = cu ? hi[u] : lo[u]; q[v] = cv ? hi[v] : lo[v];
+              b.p.push(pos[0] + q[0], pos[1] + q[1], pos[2] + q[2]);
+              let f = 3;
+              if (entier) {
+                const s1 = [...nb], s2 = [...nb]; s1[u] += cu ? 1 : -1; s2[v] += cv ? 1 : -1;
+                const cc = [...s1]; cc[v] += cv ? 1 : -1;
+                const a1 = plein(...s1), a2 = plein(...s2);
+                f = a1 && a2 ? 0 : 3 - a1 - a2 - plein(...cc);
+              }
+              ao.push(f);
+              const t = TEINTE[a][s > 0 ? 0 : 1] * j * OMBRE[f];
+              b.c.push(col.r * t, col.g * t, col.b * t);
+              b.u.push(q[u], q[v]);
+              b.o.push(o);
+            }
+            if (ao[0] + ao[2] < ao[1] + ao[3]) b.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+            else b.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          }
+        }
+      }
+  const cle = cx + ',' + cz;
+  const ancien = troncons.get(cle);
+  if (ancien) for (const m of [ancien.o, ancien.t]) if (m) { scene.remove(m); m.geometry.dispose(); }
+  const res = {};
+  B.forEach((b, n) => {
+    if (!b.i.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+    g.setAttribute('aOrdre', new THREE.Float32BufferAttribute(b.o, 1));
+    g.setIndex(b.i);
+    g.computeBoundingSphere();
+    g.boundingSphere.radius += U.uChute.value;
+    const m = new THREE.Mesh(g, n ? MAT_T : MAT);
+    if (n) m.renderOrder = 1;
+    scene.add(m);
+    res[n ? 't' : 'o'] = m;
+  });
+  troncons.set(cle, res);
+}
+function toutReconstruire() {
+  for (const t of troncons.values()) for (const m of [t.o, t.t]) if (m) { scene.remove(m); m.geometry.dispose(); }
+  troncons.clear();
+  for (let cx = 0; cx * CH < X; cx++) for (let cz = 0; cz * CH < Z; cz++) construireTroncon(cx, cz);
+}
+function salir(x, z) {
+  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cx = Math.floor((x + dx) / CH), cz = Math.floor((z + dz) / CH);
+    if (cx >= 0 && cz >= 0 && cx * CH < X && cz * CH < Z) sales.add(cx + ',' + cz);
+  }
+}
+
+// ---------------------------------------------------------------- chargement
+function decoder(b64) {
+  const s = atob(b64), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return new Uint16Array(u.buffer);
+}
+function encoder(arr) {
+  const u = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function calculerOrdre() {
+  const D = +$('duree').value;
+  maxY = 1;
+  for (let i = 0; i < vox.length; i++) if (vox[i] && !pal[vox[i] - 1].vide) maxY = Math.max(maxY, Math.floor(i / (X * Z)));
+  const cx = X / 2, cz = Z / 2, r = Math.hypot(cx, cz) || 1;
+  for (let y = 0; y < Y; y++) for (let z = 0; z < Z; z++) for (let x = 0; x < X; x++) {
+    const i = I(x, y, z);
+    ordre[i] = D * (0.78 * y / maxY + 0.17 * Math.hypot(x - cx, z - cz) / r + 0.05 * hash(x, y, z));
+  }
+}
+
+function charger(d) {
+  [X, Y, Z] = d.taille;
+  vox = decoder(d.blocs);
+  ordre = new Float32Array(vox.length);
+  pal = []; palIndex.clear();
+  d.infos.forEach((inf) => { ajouterPalette(inf); infosCache.set(inf.id, inf); });
+  meta = d.meta || {};
+  sol = !!meta.sol;
+  solMesh.position.set(X / 2, sol ? 0.88 : -0.005, Z / 2);
+  if (d.nom) $('nom').value = d.nom;
+  historique.length = 0; refaire.length = 0;
+  calculerOrdre();
+  $('coupe').max = Y; $('coupe').value = Y; coupe = Infinity; $('coupe-val').textContent = 'tout';
+  toutReconstruire();
+  U.uT.value = 0;
+  orbite.cible.set(X / 2, Math.min(maxY, 12) / 2, Z / 2);
+  orbite.dist = Math.max(X, Z, maxY * 1.4) * 1.15;
+  scene.fog.near = orbite.dist * 1.5; scene.fog.far = orbite.dist * 5 + 200;
+  remplirBarre();
+  resume();
+}
+function resume(extra = '') {
+  let n = 0;
+  for (let i = 0; i < vox.length; i++) if (vox[i] && !pal[vox[i] - 1].vide) n++;
+  etat(`${$('nom').value} · ${X}×${Y}×${Z} · ${n.toLocaleString('fr-FR')} blocs${extra ? '\n' + extra : ''}`);
+}
+function exporterVolume() {
+  return { nom: $('nom').value, taille: [X, Y, Z], palette: pal.map((p) => p.id), blocs: encoder(vox), meta };
+}
+
+// ---------------------------------------------------------------- édition
+const historique = [], refaire = [];
+let airK = 0;
+function poser(x, y, z, k, groupe) {
+  if (y >= Y) agrandir(y + 1);
+  const i = I(x, y, z);
+  groupe.push([x, y, z, vox[i], k]);
+  vox[i] = k; ordre[i] = -1;
+  salir(x, z);
+}
+function agrandir(h) { // ajoute des couches en hauteur (l'ordre x,z,y le permet sans recopie)
+  h = Math.min(h + 4, 384);
+  const v = new Uint16Array(X * Z * h); v.set(vox); vox = v;
+  const o = new Float32Array(X * Z * h); o.set(ordre); ordre = o;
+  Y = h; $('coupe').max = Y; if (coupe === Infinity) $('coupe').value = Y;
+}
+function air() {
+  if (!airK) airK = ajouterPalette({ id: 'minecraft:air', nom: 'air', couleur: '#000000', boites: [], vide: true, opaque: false, transparent: false, traversable: true });
+  return airK;
+}
+function appliquer(groupe, inverse) {
+  for (const [x, y, z, avant, apres] of inverse ? [...groupe].reverse() : groupe) {
+    const i = I(x, y, z); vox[i] = inverse ? avant : apres; ordre[i] = -1; salir(x, z);
+  }
+}
+function annuler() { const g = historique.pop(); if (g) { appliquer(g, true); refaire.push(g); } }
+function retablir() { const g = refaire.pop(); if (g) { appliquer(g, false); historique.push(g); } }
+function valider(g) { if (g.length) { historique.push(g); refaire.length = 0; if (historique.length > 500) historique.shift(); } }
+
+function casser(cible) {
+  if (!cible || cible.sol) return;
+  const g = [], p = cible.info;
+  poser(cible.x, cible.y, cible.z, air(), g);
+  if (p.nom.endsWith('_door')) for (const dy of [-1, 1]) {
+    const q = infoA(cible.x, cible.y + dy, cible.z);
+    if (q && q.nom === p.nom) poser(cible.x, cible.y + dy, cible.z, air(), g);
+  }
+  valider(g);
+}
+function regard() {
+  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  return Math.abs(d.x) > Math.abs(d.z) ? (d.x > 0 ? 'east' : 'west') : (d.z > 0 ? 'south' : 'north');
+}
+const OPP = { north: 'south', south: 'north', east: 'west', west: 'east' };
+async function placer(cible) {
+  if (!cible) return;
+  const x = cible.x + cible.n[0], y = cible.y + cible.n[1], z = cible.z + cible.n[2];
+  if (x < 0 || z < 0 || x >= X || z >= Z || y < 0) { etat('Hors de la zone de construction.', true); return; }
+  if (y > coupe) { etat('Au-dessus de la coupe : remonte le curseur « Voir l\'intérieur ».', true); return; }
+  if (mode === 'balade' && joueurOccupe(x, y, z)) return;
+  let id = barre[choisie];
+  if (!id) return;
+  const base = await info(id);
+  if (base.dirige) {
+    const r = regard();
+    const vers = /(stairs|door|trapdoor|fence_gate|bed)/.test(base.nom) ? r : OPP[r];
+    id = id.replace(/facing=\w+/, 'facing=' + vers);
+  }
+  if (/_(slab|stairs|trapdoor)/.test(base.nom) && (cible.n[1] === -1 || (cible.n[1] === 0 && cible.fy > 0.5)))
+    id = id.replace(/type=bottom/, 'type=top').replace(/half=bottom/, 'half=top');
+  const k = ajouterPalette(await info(id));
+  const g = [];
+  poser(x, y, z, k, g);
+  if (base.nom.endsWith('_door')) poser(x, y + 1, z, ajouterPalette(await info(id.replace('half=lower', 'half=upper'))), g);
+  valider(g);
+}
+
+// lancer de rayon dans la grille (Amanatides & Woo)
+function viser(o, d, max) {
+  let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
+  const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+  const tdx = Math.abs(1 / d.x), tdy = Math.abs(1 / d.y), tdz = Math.abs(1 / d.z);
+  let tx = d.x ? (sx > 0 ? x + 1 - o.x : o.x - x) * tdx : Infinity;
+  let ty = d.y ? (sy > 0 ? y + 1 - o.y : o.y - y) * tdy : Infinity;
+  let tz = d.z ? (sz > 0 ? z + 1 - o.z : o.z - z) * tdz : Infinity;
+  let n = [0, 0, 0], t = 0;
+  for (let pas = 0; pas < 2000 && t <= max; pas++) {
+    if (y < 0 && x >= 0 && z >= 0 && x < X && z < Z && !sol) return { x, y, z, n: [0, 1, 0], sol: true, fy: 0 };
+    const p = infoA(x, y, z);
+    if (p && !p.vide && !p.fluide) return { x, y, z, n, info: p, fy: o.y + d.y * t - y };
+    if (y < -1 && sy <= 0) return null;
+    if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; }
+    else if (ty < tz) { y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; }
+    else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- barre de blocs
+let barre = Array(9).fill(null), choisie = 0;
+function remplirBarre() {
+  const compte = new Map();
+  for (let i = 0; i < vox.length; i++) if (vox[i]) compte.set(vox[i], (compte.get(vox[i]) || 0) + 1);
+  const tri = [...compte.entries()].filter(([k]) => !pal[k - 1].vide && !pal[k - 1].fluide)
+    .sort((a, b) => b[1] - a[1]).map(([k]) => pal[k - 1]);
+  const vus = new Set(), choix = [];
+  for (const p of tri) if (!vus.has(p.nom) && choix.length < 9) { vus.add(p.nom); choix.push(p.id); }
+  barre = [...choix, ...Array(9).fill(null)].slice(0, 9);
+  dessinerBarre();
+  dessinerNuancier(tri);
+}
+function dessinerBarre() {
+  const h = $('hotbar'); h.innerHTML = '';
+  barre.forEach((id, n) => {
+    const b = document.createElement('button');
+    b.className = 'case' + (n === choisie ? ' choisie' : '');
+    const inf = id && infosCache.get(id);
+    b.style.background = inf ? inf.couleur : '#2a2e35';
+    b.title = inf ? inf.nom : 'vide';
+    b.innerHTML = `<span>${n + 1}</span>`;
+    b.onclick = () => { choisie = n; dessinerBarre(); };
+    h.appendChild(b);
+  });
+}
+async function mettreEnBarre(id) {
+  await info(id);
+  barre[choisie] = id; dessinerBarre();
+}
+let courants = [];
+function dessinerNuancier(projet = []) {
+  const n = $('nuancier'); n.innerHTML = '';
+  const vus = new Set();
+  for (const p of [...projet, ...courants]) {
+    if (vus.has(p.nom) || p.vide) continue;
+    vus.add(p.nom);
+    if (!infosCache.has(p.id)) infosCache.set(p.id, p);
+    const b = document.createElement('button');
+    b.className = 'pastille'; b.style.background = p.couleur; b.title = p.nom;
+    b.setAttribute('aria-label', p.nom);
+    b.onclick = () => mettreEnBarre(p.id);
+    n.appendChild(b);
+  }
+}
+const FR = { lanterne: 'lantern', verre: 'glass', vitre: 'pane', bois: 'planks', pierre: 'stone', brique: 'brick',
+  escalier: 'stairs', dalle: 'slab', porte: 'door', barriere: 'fence', laine: 'wool', tapis: 'carpet', torche: 'torch',
+  coffre: 'chest', tonneau: 'barrel', feuille: 'leaves', eau: 'water', sable: 'sand', chene: 'oak', sapin: 'spruce',
+  bouleau: 'birch', cerisier: 'cherry', muret: 'wall', trappe: 'trapdoor', lit: 'bed', etagere: 'bookshelf',
+  fleur: 'potted', paille: 'hay', cuivre: 'copper', or: 'gold', fer: 'iron', terre: 'dirt', herbe: 'grass', bambou: 'bamboo' };
+let tousBlocs = [];
+$('cherche').addEventListener('input', () => {
+  const q = $('cherche').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const r = $('resultats'); r.innerHTML = '';
+  if (q.length < 2) return;
+  const mots = q.split(/\s+/).map((m) => FR[m] || FR[m.replace(/s$/, '')] || m);
+  tousBlocs.filter((n) => mots.every((m) => n.includes(m))).slice(0, 40).forEach((n) => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => mettreEnBarre('minecraft:' + n).catch((e) => etat(e.message, true));
+    r.appendChild(b);
+  });
+});
+
+// ---------------------------------------------------------------- caméra : vue d'ensemble
+const orbite = { cible: new THREE.Vector3(), dist: 60, theta: Math.PI * 0.8, phi: 1.0 };
+function placerOrbite() {
+  const { cible, dist, theta, phi } = orbite;
+  camera.position.set(cible.x + dist * Math.sin(phi) * Math.sin(theta), cible.y + dist * Math.cos(phi),
+    cible.z + dist * Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(cible);
+}
+let souris = null, glisse = null;
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'orbite') return;
+  glisse = { x: e.clientX, y: e.clientY, b: e.button, bouge: 0 };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const r = canvas.getBoundingClientRect();
+  souris = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  if (!glisse || mode !== 'orbite') return;
+  const dx = e.clientX - glisse.x, dy = e.clientY - glisse.y;
+  glisse.bouge += Math.abs(dx) + Math.abs(dy); glisse.x = e.clientX; glisse.y = e.clientY;
+  if (glisse.bouge < 5) return;
+  if (glisse.b === 0 && !e.shiftKey) {
+    orbite.theta -= dx * 0.006;
+    orbite.phi = Math.min(Math.PI / 2 - 0.02, Math.max(0.08, orbite.phi - dy * 0.006));
+  } else {
+    const k = orbite.dist * 0.0016;
+    const droite = new THREE.Vector3(Math.cos(orbite.theta), 0, -Math.sin(orbite.theta));
+    const avant = new THREE.Vector3(-Math.sin(orbite.theta), 0, -Math.cos(orbite.theta));
+    orbite.cible.addScaledVector(droite, -dx * k).addScaledVector(avant, dy * k);
+  }
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!glisse || mode !== 'orbite') return;
+  const g = glisse; glisse = null;
+  if (g.bouge >= 5) return;
+  const c = viserSouris();
+  if (g.b === 0) casser(c);
+  else if (g.b === 2) placer(c).catch((er) => etat(er.message, true));
+  else if (g.b === 1 && c && c.info) mettreEnBarre(c.info.id);
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (mode === 'orbite') orbite.dist = Math.min(1500, Math.max(3, orbite.dist * Math.pow(1.0015, e.deltaY)));
+  else { choisie = (choisie + (e.deltaY > 0 ? 1 : 8)) % 9; dessinerBarre(); }
+}, { passive: false });
+const rayon = new THREE.Raycaster();
+function viserSouris() {
+  if (!souris || !vox) return null;
+  rayon.setFromCamera(souris, camera);
+  return viser(rayon.ray.origin, rayon.ray.direction, 2000);
+}
+
+// ---------------------------------------------------------------- balade à la première personne
+let mode = 'orbite';
+const joueur = { p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, pitch: 0, sol: false, vol: false };
+const touches = new Set();
+const L = 0.3, H = 1.8, YEUX = 1.62;
+function solide(x, y, z) {
+  if (!dedans(x, Math.max(y, 0), z)) return y < (sol ? 1 : 0); // hors zone : le sol
+  if (y < 0) return true;
+  const k = vox[I(x, y, z)];
+  return !!k && !pal[k - 1].traversable;
+}
+function collision(p) {
+  for (let x = Math.floor(p.x - L); x <= Math.floor(p.x + L); x++)
+    for (let y = Math.floor(p.y); y <= Math.floor(p.y + H - 0.001); y++)
+      for (let z = Math.floor(p.z - L); z <= Math.floor(p.z + L); z++) if (solide(x, y, z)) return true;
+  return false;
+}
+function joueurOccupe(x, y, z) {
+  const p = joueur.p;
+  return x + 1 > p.x - L && x < p.x + L && z + 1 > p.z - L && z < p.z + L && y + 1 > p.y && y < p.y + H;
+}
+function bouger(axe, d) {
+  const p = joueur.p;
+  p[axe] += d;
+  if (!collision(p)) return false;
+  if (axe === 'y') {
+    if (d < 0) { p.y = Math.floor(p.y) + 1; joueur.sol = true; } else p.y = Math.floor(p.y + H) - H - 0.001;
+    joueur.v.y = 0;
+  } else {
+    p[axe] -= d;
+    if (joueur.sol && !joueur.vol) { // marche automatique d'un bloc
+      p.y += 1.05; p[axe] += d;
+      const libre = !collision(p);
+      p.y -= 1.05; p[axe] -= d;
+      if (libre) joueur.v.y = 7.2;
+    }
+  }
+  return true;
+}
+function apparaitre() {
+  joueur.p.set(X / 2, sol ? 1 : 0, Z + 4);
+  joueur.v.set(0, 0, 0); joueur.yaw = 0; joueur.pitch = -0.15; joueur.vol = false;
+}
+function majJoueur(dt) {
+  const j = joueur, av = (touches.has('KeyW') ? 1 : 0) - (touches.has('KeyS') ? 1 : 0);
+  const dr = (touches.has('KeyD') ? 1 : 0) - (touches.has('KeyA') ? 1 : 0);
+  const vit = j.vol ? 12 : touches.has('ShiftLeft') ? 6 : 4.3;
+  const fx = -Math.sin(j.yaw), fz = -Math.cos(j.yaw), rx = Math.cos(j.yaw), rz = -Math.sin(j.yaw);
+  let mx = fx * av + rx * dr, mz = fz * av + rz * dr;
+  const l = Math.hypot(mx, mz) || 1;
+  j.v.x = (mx / l) * vit; j.v.z = (mz / l) * vit;
+  if (j.vol) j.v.y = ((touches.has('Space') ? 1 : 0) - (touches.has('ShiftLeft') || touches.has('ShiftRight') ? 1 : 0)) * vit;
+  else {
+    if (touches.has('Space') && j.sol) j.v.y = 8.4;
+    j.v.y = Math.max(-50, j.v.y - 28 * dt);
+  }
+  const n = Math.ceil(Math.max(Math.abs(j.v.x), Math.abs(j.v.y), Math.abs(j.v.z)) * dt / 0.3) || 1;
+  j.sol = false;
+  for (let s = 0; s < n; s++) {
+    bouger('x', j.v.x * dt / n); bouger('z', j.v.z * dt / n);
+    if (bouger('y', j.v.y * dt / n) && j.vol) j.sol = false;
+  }
+  if (j.p.y < -30) apparaitre();
+  camera.position.set(j.p.x, j.p.y + YEUX, j.p.z);
+  camera.rotation.set(j.pitch, j.yaw, 0);
+}
+function changerMode(m) {
+  mode = m;
+  document.body.classList.toggle('balade', m === 'balade');
+  $('mode-orbite').classList.toggle('actif', m === 'orbite');
+  $('mode-balade').classList.toggle('actif', m === 'balade');
+  if (m === 'balade') { if (vox) apparaitre(); }
+  else { if (document.pointerLockElement) document.exitPointerLock(); camera.rotation.order = 'YXZ'; }
+}
+$('mode-orbite').onclick = () => changerMode('orbite');
+$('mode-balade').onclick = () => changerMode('balade');
+$('entrer-go').onclick = () => canvas.requestPointerLock();
+canvas.addEventListener('click', () => { if (mode === 'balade' && !document.pointerLockElement) canvas.requestPointerLock(); });
+document.addEventListener('pointerlockchange', () => document.body.classList.toggle('verrou', !!document.pointerLockElement));
+document.addEventListener('mousemove', (e) => {
+  if (mode !== 'balade' || !document.pointerLockElement) return;
+  joueur.yaw -= e.movementX * 0.0025;
+  joueur.pitch = Math.max(-1.55, Math.min(1.55, joueur.pitch - e.movementY * 0.0025));
+});
+document.addEventListener('mousedown', (e) => {
+  if (mode !== 'balade' || !document.pointerLockElement) return;
+  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const c = viser(camera.position, d, 7);
+  if (e.button === 0) casser(c);
+  else if (e.button === 2) placer(c).catch((er) => etat(er.message, true));
+  else if (e.button === 1 && c && c.info) { e.preventDefault(); mettreEnBarre(c.info.id); }
+});
+const saisie = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+document.addEventListener('keydown', (e) => {
+  if (saisie(e)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? retablir() : annuler(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); retablir(); return; }
+  if (e.code === 'KeyB') changerMode(mode === 'balade' ? 'orbite' : 'balade');
+  if (/^Digit[1-9]$/.test(e.code)) { choisie = +e.code.slice(5) - 1; dessinerBarre(); }
+  if (mode === 'balade') {
+    if (e.code === 'KeyF') { joueur.vol = !joueur.vol; joueur.v.y = 0; }
+    if (e.code === 'Space') e.preventDefault();
+    touches.add(e.code);
+  }
+});
+document.addEventListener('keyup', (e) => touches.delete(e.code));
+window.addEventListener('blur', () => touches.clear());
+
+// ---------------------------------------------------------------- boucle
+let avant = performance.now();
+function boucle(t) {
+  const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
+  U.uT.value += dt;
+  if (mode === 'balade' && vox) majJoueur(dt); else placerOrbite();
+  for (const c of sales) { const [cx, cz] = c.split(',').map(Number); construireTroncon(cx, cz); }
+  sales.clear();
+  let c = null;
+  if (vox) {
+    if (mode === 'balade') { const d = new THREE.Vector3(); camera.getWorldDirection(d); c = viser(camera.position, d, 7); }
+    else if (!glisse) c = viserSouris();
+  }
+  surbrillance.visible = !!(c && c.info);
+  if (surbrillance.visible) surbrillance.position.set(c.x + 0.5, c.y + 0.5, c.z + 0.5);
+  $('info-bloc').textContent = c && c.info ? `${c.info.nom}  (${c.x}, ${c.y}, ${c.z})` : '';
+  renderer.render(scene, camera);
+  requestAnimationFrame(boucle);
+}
+function redimensionner() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(redimensionner).observe(canvas.parentElement);
+
+// ---------------------------------------------------------------- panneau
+function phraseDepuisChoix() {
+  const t = $('type').value, n = $('maisons').value;
+  $('maisons').disabled = t !== 'village';
+  $('phrase').value = (t === 'village' ? `village de ${n} maisons` : t) + ` ${$('style').value} ${$('taille').value}`;
+}
+for (const id of ['type', 'style', 'taille', 'maisons']) $(id).addEventListener('change', phraseDepuisChoix);
+async function occupe(bouton, fn) {
+  bouton.disabled = true;
+  try { await fn(); } catch (e) { etat(e.message, true); } finally { bouton.disabled = false; }
+}
+async function generer(phrase) {
+  etat('Génération…');
+  const d = await api('/api/generer?phrase=' + encodeURIComponent(phrase));
+  const c = d.compris;
+  d.nom = c.nom;
+  charger(d);
+  resume(`compris : ${c.type} · ${c.style} · ${c.taille}${c.type === 'village' ? ' · ' + c.n + ' maisons' : ''} · graine ${c.graine}`);
+}
+$('generer').onclick = () => occupe($('generer'), () => generer($('phrase').value));
+$('variante').onclick = () => occupe($('variante'), () =>
+  generer($('phrase').value.replace(/graine=\d+/, '') + ' graine=' + Math.floor(Math.random() * 1e6)));
+$('rejouer').onclick = () => { if (!vox) return; calculerOrdre(); toutReconstruire(); U.uT.value = 0; };
+$('duree').addEventListener('input', () => { $('duree-val').textContent = $('duree').value; });
+let coupeEnAttente = false;
+$('coupe').addEventListener('input', () => {
+  const v = +$('coupe').value;
+  coupe = v >= Y ? Infinity : v;
+  $('coupe-val').textContent = coupe === Infinity ? 'tout' : v;
+  if (!coupeEnAttente && vox) { coupeEnAttente = true; requestAnimationFrame(() => { toutReconstruire(); coupeEnAttente = false; }); }
+});
+$('enregistrer').onclick = () => occupe($('enregistrer'), async () => {
+  const r = await api('/api/enregistrer', exporterVolume());
+  resume('enregistré dans ' + r.chemin); await listes();
+});
+$('ouvrir').onclick = () => occupe($('ouvrir'), async () => {
+  const nom = $('ouvrir-liste').value; if (!nom) return;
+  etat('Ouverture…');
+  const d = await api('/api/ouvrir?nom=' + encodeURIComponent(nom));
+  d.nom = d.nom || nom;
+  charger(d);
+});
+for (const [id, publier] of [['exporter', false], ['publier', true]])
+  $(id).onclick = () => occupe($(id), async () => {
+    etat(publier ? 'Publication (avec aperçus)…' : 'Export…');
+    const r = await api('/api/exporter', { ...exporterVolume(), publier });
+    resume(`Prêt dans ${r.dossier}\nDans Minecraft : copier le datapack dans saves/<monde>/datapacks/, /reload puis ${r.commande}`);
+  });
+async function listes() {
+  const l = await api('/api/liste');
+  const sel = $('ouvrir-liste'); sel.innerHTML = '';
+  for (const [titre, noms] of [['Mes projets', l.projets], ['Modèles', l.modeles]]) {
+    if (!noms.length) continue;
+    const g = document.createElement('optgroup'); g.label = titre;
+    for (const n of noms) g.appendChild(new Option(n, n));
+    sel.appendChild(g);
+  }
+  return l;
+}
+async function demarrer() {
+  const l = await listes();
+  for (const [id, vals] of [['type', l.types], ['style', l.styles], ['taille', l.tailles]])
+    $(id).replaceChildren(...vals.map((v) => new Option(v, v)));
+  $('type').value = 'village'; $('style').value = 'medieval'; $('taille').value = 'moyen';
+  const b = await api('/api/blocs');
+  courants = b.courants; tousBlocs = b.tous;
+  phraseDepuisChoix();
+  await generer($('phrase').value);
+}
+redimensionner();
+requestAnimationFrame(boucle);
+demarrer().catch((e) => etat(e.message, true));
+
+// accès pour les tests automatisés
+window.atelier = { get X() { return X; }, get Y() { return Y; }, get Z() { return Z; }, U, orbite, joueur, touches, changerMode, generer,
+  annuler, viser, casser, placer, exporterVolume, get triangles() { return renderer.info.render.triangles; } };

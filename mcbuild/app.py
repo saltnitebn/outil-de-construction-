@@ -1,0 +1,321 @@
+"""Application PC : éditeur 3D de constructions (python -m mcbuild app).
+
+Un petit serveur local (bibliothèque standard uniquement) sert l'interface
+mcbuild/app/index.html, ouverte dans une fenêtre d'application (Edge/Chrome --app)
+ou à défaut dans le navigateur. L'interface affiche la construction en 3D, la fait
+« pousser » couche par couche, permet de s'y balader et de poser/casser des blocs ;
+le serveur génère (mode vite), ouvre/enregistre les projets et exporte
+(.schem + datapack) avec le code existant.
+
+Format d'échange d'un volume (JSON) :
+  {nom, taille:[x,y,z], palette:["minecraft:air", "minecraft:oak_planks[...]", ...],
+   blocs: base64(Uint16 little-endian, index x + X*(z + Z*y), 0 = case non touchée,
+   sinon palette[i-1])}
+"""
+import base64
+import glob
+import hashlib
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import blocks as B
+from . import demande, export, gen, plan, render
+from .styles import STYLES
+
+WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
+PROJETS_DIR = os.path.join(plan.ROOT, "projets")
+SORTIE_DIR = os.path.join(plan.ROOT, "build")
+
+# Blocs proposés d'office dans la palette de l'éditeur (en plus de ceux du projet)
+COURANTS = """oak_planks spruce_planks dark_oak_planks birch_planks cherry_planks bamboo_planks
+stripped_oak_log stripped_spruce_log spruce_log oak_log cobblestone stone_bricks mossy_stone_bricks
+cracked_stone_bricks bricks deepslate_bricks polished_andesite calcite smooth_quartz sandstone
+white_terracotta terracotta glass glass_pane oak_stairs spruce_stairs dark_oak_stairs
+stone_brick_stairs cobblestone_stairs oak_slab spruce_slab stone_brick_slab oak_fence spruce_fence
+cobblestone_wall oak_door spruce_door oak_trapdoor lantern torch bookshelf crafting_table barrel
+chest furnace red_carpet red_wool white_wool hay_block grass_block dirt_path gravel water
+oak_leaves flower_pot potted_poppy dirt sand""".split()
+
+
+# --- blocs -> informations d'affichage ---------------------------------------------
+PLEIN = (0, 0, 0, 1, 1, 1)
+_TRAVERSABLE = ("carpet", "torch", "flower", "potted", "wheat", "carrots", "potatoes", "banner",
+                "rail", "button", "pressure_plate", "short_grass", "tall_grass", "fern", "sapling",
+                "ladder", "vine", "chain", "rod", "candle")
+_PLANTE = ("wheat", "carrots", "potatoes", "beetroots", "short_grass", "fern", "sapling", "tulip",
+           "poppy", "dandelion", "allium", "orchid", "daisy", "cornflower", "lily_of", "rose")
+
+
+def boites(b):
+    """Formes approchées (liste de boîtes dans le cube unité) pour l'affichage 3D."""
+    n, p = b.name, b.props
+    con = [d for d in ("north", "south", "east", "west") if p.get(d) in ("true", "low", "tall")]
+    arm = {"north": (0, .5), "south": (.5, 1), "west": (0, .5), "east": (.5, 1)}
+
+    def bras(e0, e1, y0, y1):
+        out = []
+        for d in con:
+            a0, a1 = arm[d]
+            out.append((a0, y0, e0, a1, y1, e1) if d in ("east", "west") else (e0, y0, a0, e1, y1, a1))
+        return out
+    if n.endswith("_stairs"):
+        bas = p.get("half") != "top"
+        y = (0, .5) if bas else (.5, 1)
+        hy = (.5, 1) if bas else (0, .5)
+        f = p.get("facing", "north")
+        a0, a1 = {"north": (0, .5), "south": (.5, 1), "west": (0, .5), "east": (.5, 1)}[f]
+        haut = (0, hy[0], a0, 1, hy[1], a1) if f in ("north", "south") else (a0, hy[0], 0, a1, hy[1], 1)
+        return [(0, y[0], 0, 1, y[1], 1), haut]
+    if n.endswith("_fence"):
+        return [(.375, 0, .375, .625, 1, .625)] + bras(.4375, .5625, .4, .9)
+    if n.endswith("_wall"):
+        return [(.25, 0, .25, .75, 1, .75)] + bras(.3125, .6875, 0, .875)
+    if n.endswith("_pane") or n == "iron_bars":
+        if not con:
+            return [(0, 0, .4375, 1, 1, .5625), (.4375, 0, 0, .5625, 1, 1)]
+        return [(.4375, 0, .4375, .5625, 1, .5625)] + bras(.4375, .5625, 0, 1)
+    if n.endswith("_door") or n == "ladder":
+        e = 3 / 16
+        return [{"north": (0, 0, 1 - e, 1, 1, 1), "south": (0, 0, 0, 1, 1, e),
+                 "west": (1 - e, 0, 0, 1, 1, 1), "east": (0, 0, 0, e, 1, 1)}[p.get("facing", "north")]]
+    if n.endswith("_fence_gate"):
+        return [(0, .3, .4375, 1, 1, .5625)] if p.get("facing") in ("north", "south") \
+            else [(.4375, .3, 0, .5625, 1, 1)]
+    if "torch" in n:
+        return [(.4375, 0, .4375, .5625, .625, .5625)]
+    if n.endswith("_bed"):
+        return [(0, 0, 0, 1, .5625, 1)]
+    if n in ("farmland", "dirt_path"):
+        return [(0, 0, 0, 1, .9375, 1)]
+    if n in ("chain", "lightning_rod", "end_rod"):
+        return [(.4375, 0, .4375, .5625, 1, .5625)]
+    if n.endswith("_banner"):
+        return [(.1, 0, .45, .9, 1, .55)]
+    if n == "campfire" or n == "soul_campfire":
+        return [(0, 0, 0, 1, .44, 1)]
+    if n == "bell":
+        return [(.25, .25, .25, .75, .85, .75)]
+    if any(t in n for t in _PLANTE) and not n.startswith("potted"):
+        return [(.15, 0, .15, .85, .75, .85)]
+    return [render.shape(b)]
+
+
+def info_bloc(texte):
+    """Bloc -> {id, couleur, boites, opaque, transparent, traversable…} pour l'éditeur 3D."""
+    b = texte if isinstance(texte, B.Block) else B.parse(texte)
+    c = render.color(b.name)
+    if c == (200, 0, 200):  # couleur inconnue : teinte sobre stable
+        h = hashlib.md5(b.name.encode()).digest()
+        c = (90 + h[0] % 90, 80 + h[1] % 80, 70 + h[2] % 70)
+    bx = [list(x) for x in boites(b)]
+    vide = b.name in ("air", "cave_air", "void_air", "structure_void")
+    transp = any(t in b.name for t in ("glass", "water", "leaves", "ice"))
+    return {"id": b.full(), "nom": b.name, "couleur": "#%02x%02x%02x" % c, "boites": bx,
+            "vide": vide, "opaque": not vide and bx == [list(PLEIN)] and render._opaque(b),
+            "transparent": transp, "fluide": b.name in ("water", "lava"),
+            "lumiere": any(t in b.name for t in ("lantern", "torch", "glowstone", "lamp", "campfire")),
+            "dirige": "facing" in b.props,
+            "traversable": vide or b.name in ("water", "lava") or any(t in b.name for t in _TRAVERSABLE)
+            or (b.name.endswith("_door") and b.props.get("open") == "true")}
+
+
+# --- Volume <-> JSON -----------------------------------------------------------------
+def vers_json(v):
+    X, Y, Z = v.size
+    pal, idx = [], {}
+    data = bytearray(2 * X * Y * Z)
+    for (x, y, z), b in v.cells.items():
+        k = idx.get(b)
+        if k is None:
+            pal.append(b.full())
+            k = idx[b] = len(pal)
+        struct.pack_into("<H", data, 2 * (x + X * (z + Z * y)), k)
+    return {"nom": (getattr(v, "meta", None) or {}).get("nom", "construction"), "taille": [X, Y, Z],
+            "palette": pal, "infos": [info_bloc(p) for p in pal],
+            "blocs": base64.b64encode(bytes(data)).decode(), "meta": getattr(v, "meta", {}) or {}}
+
+
+def depuis_json(d):
+    X, Y, Z = d["taille"]
+    pal = [B.parse(p) for p in d["palette"]]
+    raw = base64.b64decode(d["blocs"])
+    v = plan.Volume((X, Y, Z))
+    n = X * Y * Z
+    vals = struct.unpack(f"<{n}H", raw[:2 * n])
+    XZ = X * Z
+    for i, k in enumerate(vals):
+        if k:
+            y, r = divmod(i, XZ)
+            z, x = divmod(r, X)
+            v.cells[(x, y, z)] = pal[k - 1]
+    v.meta = dict(d.get("meta") or {})
+    v.meta["nom"] = demande._slug(d.get("nom") or v.meta.get("nom") or "construction")
+    v.meta.setdefault("sol", True)
+    return v
+
+
+# --- actions -------------------------------------------------------------------------
+def generer(phrase):
+    v, d = demande.generer(phrase)
+    j = vers_json(v)
+    j["compris"] = d
+    return j
+
+
+def ouvrir(nom):
+    p = os.path.join(PROJETS_DIR, f"{demande._slug(nom)}.json")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        d["infos"] = [info_bloc(x) for x in d["palette"]]
+        return d
+    v = plan.load(nom)  # modèle YAML de modeles/
+    return vers_json(v)
+
+
+def enregistrer(d):
+    os.makedirs(PROJETS_DIR, exist_ok=True)
+    nom = demande._slug(d.get("nom") or "construction")
+    d = {k: d[k] for k in ("nom", "taille", "palette", "blocs", "meta") if k in d}
+    d["nom"] = nom
+    p = os.path.join(PROJETS_DIR, f"{nom}.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    return {"chemin": os.path.relpath(p, plan.ROOT)}
+
+
+def exporter(d, publier=False):
+    from .__main__ import SCHEMAS_DIR, _zip_and_readme, finish
+    v = depuis_json(d)
+    nom = v.meta["nom"]
+    out = os.path.join(SCHEMAS_DIR if publier else SORTIE_DIR, nom)
+    os.makedirs(out, exist_ok=True)
+    v = finish(v, out, d.get("face", "sud"), apercu=publier)
+    if publier:
+        _zip_and_readme(v, out, "édité dans l'application (`python -m mcbuild app`)")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            export.datapack([v], tmp)
+            shutil.make_archive(os.path.join(out, f"{nom}_datapack"), "zip", tmp)
+    return {"dossier": os.path.abspath(out), "nom": nom,
+            "fichiers": sorted(os.listdir(out)), "commande": f"/function construction:{nom}"}
+
+
+def liste():
+    projets = sorted(os.path.splitext(os.path.basename(p))[0]
+                     for p in glob.glob(os.path.join(PROJETS_DIR, "*.json")))
+    modeles = sorted(os.path.splitext(os.path.basename(p))[0]
+                     for p in glob.glob(os.path.join(plan.MODEL_DIR, "**", "*.yaml"), recursive=True))
+    return {"projets": projets, "modeles": modeles, "styles": list(STYLES),
+            "types": list(gen.TYPES), "tailles": ["petit", "moyen", "grand", "immense"]}
+
+
+def tous_les_blocs():
+    reg = B.registry()
+    noms = sorted(n for n in reg if n not in ("air", "cave_air", "void_air"))
+    return {"courants": [info_bloc(n) for n in COURANTS if n in reg], "tous": noms}
+
+
+# --- serveur -------------------------------------------------------------------------
+TYPES_MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+              ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml"}
+
+
+class Gestion(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):  # console silencieuse
+        pass
+
+    def _envoyer(self, code, corps, mime="application/json; charset=utf-8"):
+        if not isinstance(corps, bytes):
+            corps = json.dumps(corps, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def _api(self, fn, *a):
+        try:
+            self._envoyer(200, fn(*a))
+        except Exception as e:  # noqa: BLE001 — renvoyé à l'interface
+            self._envoyer(400, {"erreur": str(e)})
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/api/liste":
+            return self._api(liste)
+        if u.path == "/api/blocs":
+            return self._api(tous_les_blocs)
+        if u.path == "/api/bloc":
+            return self._api(info_bloc, q.get("id", ""))
+        if u.path == "/api/generer":
+            return self._api(generer, q.get("phrase", ""))
+        if u.path == "/api/ouvrir":
+            return self._api(ouvrir, q.get("nom", ""))
+        f = os.path.normpath(os.path.join(WEB_DIR, u.path.lstrip("/") or "index.html"))
+        if not f.startswith(WEB_DIR) or not os.path.isfile(f):
+            return self._envoyer(404, {"erreur": "introuvable"})
+        with open(f, "rb") as fh:
+            self._envoyer(200, fh.read(), TYPES_MIME.get(os.path.splitext(f)[1], "application/octet-stream"))
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            d = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            return self._envoyer(400, {"erreur": "JSON illisible"})
+        if u.path == "/api/enregistrer":
+            return self._api(enregistrer, d)
+        if u.path == "/api/exporter":
+            return self._api(exporter, d, bool(d.get("publier")))
+        self._envoyer(404, {"erreur": "introuvable"})
+
+
+def _fenetre(url):
+    """Ouvre l'interface dans une fenêtre d'application (sans barre d'adresse) si possible."""
+    candidats = [
+        os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+        os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ] + [shutil.which(n) or "" for n in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")]
+    for exe in candidats:
+        if exe and os.path.isfile(exe):
+            try:
+                subprocess.Popen([exe, f"--app={url}", "--window-size=1400,880"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+            except OSError:
+                pass
+    webbrowser.open(url)
+
+
+def lancer(port=8765, ouvrir_fenetre=True):
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Gestion)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    print(f"Éditeur ouvert sur {url}  (Ctrl+C pour quitter)")
+    if ouvrir_fenetre:
+        threading.Timer(0.4, _fenetre, (url,)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("au revoir")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(lancer())
