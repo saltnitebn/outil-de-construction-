@@ -1,0 +1,73 @@
+"""Aperçu isométrique PNG (approximatif) pour vérifier un plan sans lancer le jeu."""
+from PIL import Image, ImageDraw
+
+COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
+    ("red_", (176, 46, 38)), ("white_", (233, 236, 236)), ("yellow_", (248, 197, 39)),
+    ("blue_", (53, 57, 157)), ("green_", (84, 109, 27)), ("black_", (29, 29, 33)),
+    ("brown_", (114, 71, 40)), ("orange_", (240, 118, 19)), ("gray_", (62, 68, 71)),
+    ("stripped_spruce", (115, 89, 52)), ("spruce", (90, 62, 36)),
+    ("stripped_oak", (177, 144, 86)), ("dark_oak", (66, 43, 20)), ("oak", (162, 130, 78)),
+    ("birch", (192, 175, 121)), ("barrel", (125, 92, 52)), ("chest", (164, 116, 46)),
+    ("hay", (166, 136, 38)), ("melon", (111, 145, 30)), ("pumpkin", (198, 118, 24)),
+    ("lantern", (255, 200, 90)), ("torch", (255, 200, 90)), ("candle", (230, 220, 190)),
+    ("flower_pot", (124, 68, 52)), ("potted", (124, 68, 52)), ("cobble", (122, 122, 122)),
+    ("mossy", (100, 118, 80)), ("stone_brick", (122, 121, 122)), ("stone", (125, 125, 125)),
+    ("dirt", (134, 96, 67)), ("path", (148, 122, 65)), ("grass", (95, 159, 53)),
+    ("glass", (200, 230, 240)), ("brick", (150, 97, 83)), ("terracotta", (152, 94, 67)),
+    ("leaves", (60, 110, 40)), ("composter", (110, 80, 40)), ("bricks", (150, 97, 83)),
+]
+
+
+def color(name):
+    for frag, c in COLORS:
+        if frag in name:
+            return c
+    return (200, 0, 200)  # magenta = couleur manquante
+
+
+def shape(b):
+    """Boîte (x0,y0,z0,x1,y1,z1) dans le cube unité."""
+    n, p = b.name, b.props
+    if n.endswith("_slab"):
+        return {"top": (0, .5, 0, 1, 1, 1), "bottom": (0, 0, 0, 1, .5, 1)}.get(p.get("type"), (0, 0, 0, 1, 1, 1))
+    if n.endswith("_carpet"):
+        return (0, 0, 0, 1, .07, 1)
+    if n.endswith("_trapdoor"):
+        return (0, .8, 0, 1, 1, 1) if p.get("half") == "top" else (0, 0, 0, 1, .2, 1)
+    if n.endswith("_fence") or n.endswith("_wall"):
+        return (.35, 0, .35, .65, 1, .65)
+    if "lantern" in n:
+        return (.3, .1, .3, .7, .6, .7) if p.get("hanging") == "true" else (.3, 0, .3, .7, .5, .7)
+    if "candle" in n or "pot" in n:
+        return (.3, 0, .3, .7, .4, .7)
+    if n == "chest":
+        return (.06, 0, .06, .94, .88, .94)
+    return (0, 0, 0, 1, 1, 1)
+
+
+def render(vol, path, scale=32, cut_y=None):
+    w, h, l = vol.size
+    S, C = scale, 0.866 * scale
+    W = int((w + l) * C) + 2 * S
+    H = int((w + l) * S * 0.5 + h * S) + 2 * S
+    ox, oy = l * C + S, h * S + S
+    img = Image.new("RGB", (W, H), (245, 242, 235))
+    d = ImageDraw.Draw(img)
+
+    def P(x, y, z):
+        return (ox + (x - z) * C, oy + (x + z) * S * 0.5 - y * S)
+
+    items = [(pos, b) for pos, b in vol.cells.items()
+             if b.name not in ("air", "cave_air", "structure_void") and (cut_y is None or pos[1] <= cut_y)]
+    items.sort(key=lambda it: (it[0][0] + it[0][1] + it[0][2], it[0][1]))
+    for (x, y, z), b in items:
+        a0, b0, c0, a1, b1, c1 = shape(b)
+        x0, y0, z0, x1, y1, z1 = x + a0, y + b0, z + c0, x + a1, y + b1, z + c1
+        r, g, bl = color(b.name)
+        shade = lambda k: (int(r * k), int(g * k), int(bl * k))
+        top = [P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)]
+        south = [P(x0, y1, z1), P(x1, y1, z1), P(x1, y0, z1), P(x0, y0, z1)]
+        east = [P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1), P(x1, y0, z0)]
+        for poly, k in ((south, .78), (east, .62), (top, 1.0)):
+            d.polygon(poly, fill=shade(k), outline=shade(k * .8))
+    img.save(path)
