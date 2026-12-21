@@ -4,6 +4,14 @@ Générateur de constructions Minecraft piloté par IA : on décrit un bâtiment
 **Toutes les constructions prêtes à poser : [schemas_de_construction/](schemas_de_construction/)** (plan, `.schem`, datapack, aperçus).
 
 ## Application PC : l'atelier 3D
+**Installer sur Windows : [télécharger Atelier.exe](https://github.com/saltnitebn/outil-de-construction-/releases/latest/download/Atelier.exe)**,
+puis double-clic (rien d'autre à installer, Python est inclus). Au premier lancement Windows peut afficher
+« Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.
+À chaque nouvelle version, l'application affiche un bandeau « Mettre à jour » : un clic, elle se remplace et se relance.
+Projets et exports : `Documents\Atelier de construction\`. L'exe est recompilé à chaque changement sur main
+(`.github/workflows/windows.yml`).
+
+Pour développer :
 ```bash
 python -m mcbuild app        # ou double-clic sur Lancer_atelier.bat (Windows) / lancer_atelier.sh
 ```

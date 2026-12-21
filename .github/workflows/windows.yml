@@ -1,0 +1,42 @@
+# Compile Atelier.exe (Windows, Python embarqué) à chaque changement sur main
+# et le publie comme dernière version : lien fixe
+# https://github.com/saltnitebn/outil-de-construction-/releases/latest/download/Atelier.exe
+name: Atelier Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dépendances
+        run: pip install -r requirements.txt pyinstaller pywebview
+      - name: Numéro de version
+        shell: bash
+        run: |
+          echo "VERSION = \"1.0.${{ github.run_number }}\"" > mcbuild/version.py
+          echo "V=1.0.${{ github.run_number }}" >> $GITHUB_ENV
+      - name: Compilation
+        run: >
+          pyinstaller --onefile --windowed --name Atelier
+          --add-data "mcbuild/app;mcbuild/app" --add-data "mcbuild/data;mcbuild/data"
+          --add-data "modeles;modeles" --collect-all webview atelier.py
+      - name: Vérification rapide
+        shell: bash
+        run: test -s dist/Atelier.exe && ls -la dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.V }}
+          name: Atelier ${{ env.V }}
+          make_latest: "true"
+          files: dist/Atelier.exe
+          body: |
+            Télécharger **Atelier.exe**, double-cliquer. Les versions suivantes s'installent depuis le bandeau « Mettre à jour » de l'application.
+            Commit : ${{ github.sha }}

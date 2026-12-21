@@ -28,15 +28,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import blocks as B
-from . import demande, export, gen, plan, render, textures
+from . import demande, export, gen, maj, plan, render, textures
 from .styles import STYLES
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
-PROJETS_DIR = os.path.join(plan.ROOT, "projets")
-REGLAGES = os.path.join(plan.ROOT, ".atelier.json")  # chemin des textures choisi (non versionné)
+# Données de l'utilisateur : dans le dépôt en développement, dans Documents pour Atelier.exe
+DONNEES = os.path.join(os.path.expanduser("~"), "Documents", "Atelier de construction") if maj.fige() else plan.ROOT
+PROJETS_DIR = os.path.join(DONNEES, "projets")
+REGLAGES = os.path.join(DONNEES, ".atelier.json")  # chemin des textures choisi (non versionné)
 RES = None       # textures.Ressources du jeu installé, ou None (couleurs approchées)
 RES_ERREUR = ""
-SORTIE_DIR = os.path.join(plan.ROOT, "build")
+SORTIE_DIR = os.path.join(DONNEES, "build")
 
 # Blocs proposés d'office dans la palette de l'éditeur (en plus de ceux du projet)
 COURANTS = """oak_planks spruce_planks dark_oak_planks birch_planks cherry_planks bamboo_planks
@@ -202,13 +204,15 @@ def enregistrer(d):
     p = os.path.join(PROJETS_DIR, f"{nom}.json")
     with open(p, "w", encoding="utf-8") as f:
         json.dump(d, f)
-    return {"chemin": os.path.relpath(p, plan.ROOT)}
+    return {"chemin": os.path.abspath(p)}
 
 
 def exporter(d, publier=False):
     from .__main__ import SCHEMAS_DIR, _zip_and_readme, finish
     v = depuis_json(d)
     nom = v.meta["nom"]
+    if maj.fige():
+        SCHEMAS_DIR = os.path.join(DONNEES, "schemas_de_construction")
     out = os.path.join(SCHEMAS_DIR if publier else SORTIE_DIR, nom)
     os.makedirs(out, exist_ok=True)
     v = finish(v, out, d.get("face", "sud"), apercu=publier)
@@ -247,6 +251,7 @@ def choisir_textures(d):
     chemin = (d.get("chemin") or "").strip().strip('"') or None
     if chemin and not os.path.exists(chemin):
         raise ValueError(f"introuvable : {chemin}")
+    os.makedirs(DONNEES, exist_ok=True)
     with open(REGLAGES, "w", encoding="utf-8") as f:
         json.dump({"textures": chemin}, f)
     return charger_textures(chemin)
@@ -296,6 +301,8 @@ class Gestion(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/api/maj":
+            return self._api(maj.verifier)
         if u.path == "/api/liste":
             return self._api(liste)
         if u.path == "/api/atlas.png" and RES:
@@ -323,6 +330,13 @@ class Gestion(BaseHTTPRequestHandler):
             return self._envoyer(400, {"erreur": "JSON illisible"})
         if u.path == "/api/enregistrer":
             return self._api(enregistrer, d)
+        if u.path == "/api/maj":
+            def go(d):
+                if not maj.installer(d["url"]):
+                    raise ValueError("mise à jour automatique possible seulement dans Atelier.exe")
+                threading.Timer(0.5, lambda: os._exit(0)).start()  # l'exe se ferme, le script le remplace
+                return {"ok": True}
+            return self._api(go, d)
         if u.path == "/api/textures":
             return self._api(choisir_textures, d)
         if u.path == "/api/exporter":
@@ -351,20 +365,47 @@ def _fenetre(url):
     webbrowser.open(url)
 
 
+def _fenetre_native(url):
+    """Vraie fenêtre Windows (WebView2) si pywebview est présent ; False sinon."""
+    try:
+        import webview
+    except ImportError:
+        return False
+    webview.create_window("Atelier de construction", url, width=1400, height=880, min_size=(900, 600))
+    webview.start()
+    return True
+
+
 def lancer(port=8765, ouvrir_fenetre=True):
+    if sys.stdout is None:  # exe sans console
+        sys.stdout = sys.stderr = open(os.devnull, "w")
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", port), Gestion)
+    except OSError:  # déjà ouvert : on rouvre juste la fenêtre
+        url = f"http://127.0.0.1:{port}/"
+        if ouvrir_fenetre and not _fenetre_native(url):
+            _fenetre(url)
+        return 0
     t = charger_textures()
     print("Blocs : " + (f"textures de {t['source']}" if t["actif"] else f"couleurs approchées ({t['erreur']})"))
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Gestion)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    print(f"Éditeur ouvert sur {url}  (Ctrl+C pour quitter)")
+    print(f"Atelier {maj.VERSION} ouvert sur {url}  (Ctrl+C pour quitter)")
     if ouvrir_fenetre:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        if _fenetre_native(url):  # fenêtre fermée = application fermée
+            srv.shutdown()
+            return 0
         threading.Timer(0.4, _fenetre, (url,)).start()
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            print("au revoir")
+        return 0
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         print("au revoir")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(lancer())
