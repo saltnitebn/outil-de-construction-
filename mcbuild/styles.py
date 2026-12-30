@@ -55,11 +55,34 @@ STYLES = {
         chemin="sand"),
 }
 
+# Pays dont les villes ne ressemblent à aucun style ci-dessus : toits plats, chaux ou pisé
+STYLES["grec"] = dict(
+    STYLES["desert"], base="smooth_quartz", mur="white_concrete", cadre="white_concrete", sol="smooth_stone",
+    sol2="light_blue_terracotta", plafond="birch_planks", toit="quartz", toit_plein="smooth_quartz",
+    vitre="light_blue_stained_glass_pane", vitre2="blue_stained_glass_pane", porte="warped_door", accent="blue_concrete",
+    colonne="quartz_pillar", corniche="quartz_stairs", dome="blue_concrete", dome_esc="quartz_stairs", coiffe="oignon",
+    tapis="blue_carpet", banc="birch_stairs", autel="chiseled_quartz_block", chemin="polished_diorite",
+    volet="warped_trapdoor", maisons="plat")
+STYLES["marocain"] = dict(
+    STYLES["desert"], base="mud_bricks", mur="terracotta", cadre="terracotta", sol="cut_red_sandstone",
+    sol2="cyan_terracotta", plafond="acacia_planks", toit="mud_brick", toit_plein="mud_bricks",
+    vitre="orange_stained_glass_pane", vitre2="cyan_stained_glass_pane", porte="acacia_door", accent="cyan_terracotta",
+    colonne="smooth_red_sandstone", corniche="mud_brick_stairs", dome="green_glazed_terracotta", dome_esc="mud_brick_stairs",
+    tapis="red_carpet", banc="acacia_stairs", autel="chiseled_red_sandstone", chemin="packed_mud",
+    volet="acacia_trapdoor", maisons="plat")
+
 # mots de la demande -> style (sans accents, minuscules)
 ALIAS = {"moyen age": "medieval", "medievale": "medieval", "renaissance": "baroque",
          "rococo": "baroque", "classique": "baroque", "japon": "japonais", "japonaise": "japonais",
          "asiatique": "japonais", "viking": "nordique", "scandinave": "nordique",
-         "egyptien": "desert", "oriental": "desert", "arabe": "desert", "gothic": "gothique"}
+         "egyptien": "desert", "oriental": "desert", "arabe": "desert", "gothic": "gothique",
+         # pays et peuples
+         "grec": "grec", "santorin": "grec", "athen": "grec", "cyclad": "grec",
+         "maroc": "marocain", "marrakech": "marocain", "berbere": "marocain", "kasbah": "marocain", "medina": "marocain",
+         "algeri": "marocain", "tunisi": "marocain", "egypt": "desert", "perse": "desert", "iran": "desert",
+         "france": "medieval", "francais": "medieval", "allemagne": "medieval", "allemand": "medieval", "alsac": "medieval",
+         "angleterre": "gothique", "anglais": "gothique", "itali": "baroque", "autrich": "baroque", "espagn": "baroque",
+         "norveg": "nordique", "suede": "nordique", "island": "nordique", "chin": "japonais", "coree": "japonais"}
 
 
 def stairs(fam):

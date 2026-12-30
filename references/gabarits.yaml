@@ -70,9 +70,9 @@ hallstatt: {type: ville, base: nordique, remparts: aucun, etages: 3,
   murs: [white_terracotta, spruce_planks, yellow_terracotta, dark_oak_planks], toits: [dark_oak, spruce]}
 bryggen: {type: ville, base: nordique, remparts: aucun, etages: 3,
   murs: [red_terracotta, yellow_terracotta, white_terracotta, orange_terracotta], toits: [dark_oak, spruce, deepslate_tile]}
-oia: {type: ville, base: desert, remparts: aucun, etages: 2,
+oia: {type: ville, base: grec, remparts: aucun, etages: 2,
   murs: [white_concrete, white_concrete, light_blue_terracotta], toits: [smooth_sandstone]}
-aitbenhaddou: {type: ville, base: desert, remparts: carre, etages: 3, tours_coiffe: creneaux,
+aitbenhaddou: {type: ville, base: marocain, remparts: carre, etages: 3, tours_coiffe: creneaux,
   murs: [packed_mud, mud_bricks, terracotta], toits: [mud_brick]}
 shirakawago: {type: ville, base: japonais, remparts: aucun, etages: 2,
   murs: [dark_oak_planks, white_concrete], toits: [spruce, dark_oak]}

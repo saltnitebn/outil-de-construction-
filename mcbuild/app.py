@@ -264,7 +264,7 @@ def liste():
     modeles = sorted(os.path.splitext(os.path.basename(p))[0]
                      for p in glob.glob(os.path.join(plan.MODEL_DIR, "**", "*.yaml"), recursive=True))
     return {"projets": projets, "modeles": modeles, "styles": list(STYLES),
-            "types": list(gen.TYPES), "tailles": ["petit", "moyen", "grand", "immense"],
+            "types": gen.NOMS, "tailles": ["petit", "moyen", "grand", "immense"],
             "textures": etat_textures(),
             "references": {t: [{"id": i, "nom": r["nom"], "lieu": r["lieu"], "dediee": i in batisses.DEDIEES} for i, r in references.tout().items()
                                if r["type"] == t] for t in ("chateau", "cathedrale", "ville")}}

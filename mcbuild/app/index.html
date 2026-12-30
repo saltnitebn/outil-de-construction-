@@ -35,16 +35,20 @@
     <div id="f-ensemble">
       <p class="aide">Ce que tu veux dedans :</p>
       <div class="ligne-case"><label><input type="checkbox" id="c-maisons" checked disabled> Maisons</label><input id="n-maisons" type="number" min="1" max="300" value="40" aria-label="Nombre de maisons"></div>
-      <div class="ligne-case"><label><input type="checkbox" id="c-cathedrale"> Cathédrale</label><input id="n-cathedrale" type="number" min="1" max="5" value="1" aria-label="Nombre de cathédrales"></div>
+      <div class="ligne-case"><label><input type="checkbox" id="c-cathedrale"> Cathédrale ou temple</label><input id="n-cathedrale" type="number" min="1" max="5" value="1" aria-label="Nombre de cathédrales"></div>
+      <select id="g-cathedrale" class="genre" aria-label="Genre du lieu de culte" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-chateau"> Château</label><input id="n-chateau" type="number" min="1" max="3" value="1" aria-label="Nombre de châteaux"></div>
+      <select id="g-chateau" class="genre" aria-label="Genre du château" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-guilde"> Guilde</label><input id="n-guilde" type="number" min="1" max="5" value="1" aria-label="Nombre de guildes"></div>
+      <select id="g-guilde" class="genre" aria-label="Genre de la guilde" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-tour"> Tours</label><input id="n-tour" type="number" min="1" max="10" value="2" aria-label="Nombre de tours"></div>
       <div class="ligne-case"><label><input type="checkbox" id="c-remparts" checked> Remparts</label>
-        <select id="forme" aria-label="Forme des remparts"><option value="cercle">en cercle</option><option value="carre">carrés</option></select></div>
+        <select id="forme" aria-label="Forme des remparts"><option value="naturel">naturels</option><option value="cercle">en cercle</option><option value="carre">carrés</option></select></div>
+      <p class="aide">Remparts naturels ou en cercle : les rues se ramifient. Remparts carrés : rues droites.</p>
     </div>
 
     <div class="grille2">
-      <div><label for="style">Style général</label><select id="style"></select></div>
+      <div><label for="style">Style, pays</label><select id="style"></select></div>
       <div><label for="ref">Inspiré de</label><select id="ref"></select></div>
     </div>
     <p class="aide" id="note-ref" hidden>★ Reconstruite pour ressembler à l'originale : taille et style fixes.</p>
@@ -54,7 +58,7 @@
     </div>
 
     <label for="phrase">Ou décris-le avec tes mots</label>
-    <textarea id="phrase" rows="3" placeholder="ville de 50 maisons avec une cathédrale, un château et des remparts en cercle"></textarea>
+    <textarea id="phrase" rows="3" placeholder="ville de 50 maisons en Grèce avec un temple, un château et des remparts"></textarea>
     <div class="ligne"><button id="bat-phrase">Bâtir depuis la phrase</button></div>
   </section>
 

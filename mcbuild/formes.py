@@ -30,7 +30,7 @@ def octo(cx, cz, r):
 
 
 def bord(E):
-    return {(x, z) for x, z in E if any((x + a, z + b) not in E for a, b in V4)}
+    return {(x, z) for x, z in E if (x + 1, z) not in E or (x - 1, z) not in E or (x, z + 1) not in E or (x, z - 1) not in E}
 
 
 def dilate(E, n=1):
@@ -60,7 +60,7 @@ class Bat(Gen):
     def vide(self, E, y0, y1):
         self.pose("air", E, y0, y1)
 
-    def toit(self, E, y, pente=2, clip=None, pignon="mur", fam=None, plein=None, n=99, creux=True):
+    def toit(self, E, y, pente=2, clip=None, pignon="mur", fam=None, plein=None, n=99, creux=True, murs=None):
         """Couvre E à partir de y. pente = blocs montés par bloc rongé (2, 1 ou 0.5).
 
         clip : emprise réelle quand E a été prolongée au-delà des pignons (toit à deux pans).
@@ -68,7 +68,7 @@ class Bat(Gen):
         fam, plein = fam or self.st["toit"], plein or self.st["toit_plein"]
         es, dl = stairs(fam), slab(fam)
         clip = clip or E
-        bouts = bord(clip)
+        bouts = bord(murs or clip)  # murs : emprise des murs quand le toit déborde
         i = 0
         while E and i < n:
             bo = bord(E)
@@ -135,7 +135,7 @@ class Bat(Gen):
                 self.pose(k, bord(E) if rr > 2 else E, y + i)
         return y + h
 
-    def colimacon(self, cx, cz, y0, y1, fam="stone_brick", mur=None):
+    def colimacon(self, cx, cz, y0, y1, fam="stone_brick", mur=None, repart=False):
         """Escalier tournant 3×3 (praticable) du sol y0 au plancher y1 ; ouvre les planchers traversés."""
         tour = [(-1, 1, "west"), (-1, 0, "north"), (-1, -1, "north"), (0, -1, "east"), (1, -1, "east"),
                 (1, 0, "south"), (1, 1, "south"), (0, 1, "west")]
@@ -144,12 +144,13 @@ class Bat(Gen):
             self.put(mur or "base", cx, y, cz)
         # un étage de plus reprend la vis là où le précédent s'est arrêté
         vis = self.__dict__.setdefault("vis", {})
-        d0 = vis.get((cx, cz, y0), 1)
+        d0 = 4 if repart else vis.get((cx, cz, y0), 1)  # repart : petite volée le long du mur est, palier rebouché
         for i in range(y1 - y0):
             dx, dz, f = tour[(d0 + i) % 8]
             self.put(stairs(fam), cx + dx, y0 + 1 + i, cz + dz, facing=f)
-        dx, dz, _ = tour[(d0 + y1 - y0) % 8]  # palier au niveau du plancher
-        self.put(mur or "base", cx + dx, y1, cz + dz)
+        for i in range(y1 - y0, 8 if repart else y1 - y0 + 1):  # palier au niveau du plancher
+            dx, dz, _ = tour[(d0 + i) % 8]
+            self.put(mur or "base", cx + dx, y1, cz + dz)
         vis[cx, cz, y1] = (d0 + y1 - y0 + 1) % 8
 
     def patine(self, bloc, melange, graine=1):

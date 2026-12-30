@@ -713,7 +713,10 @@ new ResizeObserver(redimensionner).observe(canvas.parentElement);
 // ---------------------------------------------------------------- panneau
 // --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
 let echelle = 'ville', REFS = {}, graine = 0;
-const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale, temple', chateau: 'Château' };
+const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château' };
+const GENRES = ['cathedrale', 'chateau', 'guilde']; // éléments dont on choisit le genre
+const NOMS_STYLES = { medieval: 'médiéval', nordique: 'nordique, viking', desert: 'désert, Égypte', grec: 'grec', marocain: 'marocain' };
+const REMPARTS = { naturel: 'naturels', cercle: 'en cercle', carre: 'carrés' };
 const MONUMENTS = ['cathedrale', 'chateau', 'guilde', 'tour'];
 function choisirEchelle(e) {
   echelle = e;
@@ -745,7 +748,7 @@ document.querySelectorAll('#echelles button').forEach((b) => { b.onclick = () =>
 $('type').addEventListener('change', remplirRefs);
 for (const m of [...MONUMENTS, 'remparts']) {
   const c = $('c-' + m), n = $(m === 'remparts' ? 'forme' : 'n-' + m);
-  const maj = () => { n.disabled = !c.checked; };
+  const maj = () => { n.disabled = !c.checked; if ($('g-' + m)) $('g-' + m).hidden = !c.checked; };
   c.addEventListener('change', maj); maj();
 }
 function programme() {
@@ -757,6 +760,7 @@ function programme() {
     p.type = echelle; p.taille = 'moyen';
     p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
     for (const m of MONUMENTS) p[m] = $('c-' + m).checked ? Math.max(1, +$('n-' + m).value || 1) : 0;
+    p.ref_cathedrale = $('g-cathedrale').value; p.ref_chateau = $('g-chateau').value; p.style_guilde = $('g-guilde').value;
     p.remparts = $('c-remparts').checked ? $('forme').value : 'aucun';
     p.reference = $('ref').value || null;
     p.nom = `${echelle}_${p.style}_${p.maisons}`;
@@ -770,7 +774,8 @@ function remplirDepuis(p) { // la phrase comprise remplit le formulaire
   else {
     $('n-maisons').value = p.maisons;
     for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
-    const r = p.remparts || (p.echelle === 'ville' ? 'cercle' : 'aucun');
+    $('g-cathedrale').value = p.ref_cathedrale || ''; $('g-chateau').value = p.ref_chateau || ''; $('g-guilde').value = p.style_guilde || '';
+    const r = p.remparts || (p.echelle === 'ville' ? 'naturel' : 'aucun');
     $('c-remparts').checked = r !== 'aucun'; if (r !== 'aucun') $('forme').value = r;
     $('c-remparts').dispatchEvent(new Event('change'));
   }
@@ -788,7 +793,7 @@ function decrire(c) {
   if (c.taille === 'unique') return `${c.inspire}, reconstruit pour lui-même`;
   if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
   return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') +
-    (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${c.remparts === 'carre' ? 'carrés' : 'en cercle'}` : '') +
+    (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${REMPARTS[c.remparts]}` : '') +
     (c.inspire ? ` · maisons inspirées de ${c.inspire}` : '');
 }
 async function batir(demande) {
@@ -849,9 +854,14 @@ async function demarrer() {
   afficherTextures(l.textures);
   $('type').replaceChildren(...Object.entries(NOMS_TYPES).map(([v, n]) => new Option(n, v)));
   for (const [id, vals] of [['style', l.styles], ['taille', l.tailles]])
-    $(id).replaceChildren(...vals.map((v) => new Option(v, v)));
+    $(id).replaceChildren(...vals.map((v) => new Option(NOMS_STYLES[v] || v, v)));
   $('type').value = 'chateau'; $('style').value = 'medieval'; $('taille').value = 'grand';
   REFS = l.references || {};
+  for (const m of GENRES) {
+    const groupe = (nom, opts) => { const o = document.createElement('optgroup'); o.label = nom; o.append(...opts); return o; };
+    $('g-' + m).replaceChildren(new Option('comme le reste', ''), groupe('Style', l.styles.map((v) => new Option(NOMS_STYLES[v] || v, v))),
+      ...(REFS[m] ? [groupe('Bâtisse validée', REFS[m].map((r) => new Option(`${r.dediee ? '★ ' : ''}${r.nom}`, r.id)))] : []));
+  }
   choisirEchelle('ville');
   const b = await api('/api/blocs');
   courants = b.courants; tousBlocs = b.tous;

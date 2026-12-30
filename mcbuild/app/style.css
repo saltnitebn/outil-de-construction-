@@ -71,3 +71,5 @@ body.balade #aide-orbite { display: none; }
 .ligne-case label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--texte); font-size: 14px; }
 .ligne-case input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .ligne-case input[type=number], .ligne-case select { width: 96px; }
+.genre { margin: 6px 0 0 24px; width: calc(100% - 24px); }
+.genre[hidden] { display: none; }
