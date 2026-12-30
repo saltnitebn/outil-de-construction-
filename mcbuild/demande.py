@@ -12,7 +12,7 @@ import random
 import re
 import unicodedata
 
-from . import gen, references, ville
+from . import batisses, gen, references, ville
 from .styles import ALIAS, STYLES
 
 ECHELLES = ["batiment", "village", "ville", "pays", "empire", "continent"]
@@ -75,6 +75,9 @@ def comprendre(texte):
     echelle = forced.get("echelle") or next((e for e in reversed(ECHELLES[1:]) if e in types), "batiment")
     typ = forced.get("type") or (echelle if echelle != "batiment" else (types[0] if types else "maison"))
     ref = references.cherche_nom(texte)
+    if ref and not types:  # « Westminster », « Carcassonne » tout court : le nom dit déjà quoi bâtir
+        typ = forced.get("type") or ref["type"]
+        echelle = "ville" if typ == "ville" else echelle
     style = forced.get("style")
     if not style:
         for m in mots:
@@ -146,7 +149,13 @@ def generer(demande):
     else:
         typ = d.get("type", "maison")
         ref = references.tout().get(d.get("reference") or "")
-        if typ == "chateau":
+        if ref and ref["id"] in batisses.DEDIEES:  # bâtisse reconstruite pour elle-même
+            typ = d["type"] = ref["type"]
+            v = batisses.DEDIEES[ref["id"]](rng)
+            d["taille"] = "unique"
+            if not isinstance(demande, str) or "nom=" not in demande:
+                d["nom"] = ref["id"]
+        elif typ == "chateau":
             ref = ref if ref and ref["type"] == "chateau" else references.choisir("chateau", d["style"], rng)
             v = ville.gen_chateau(d["style"], d["taille"], rng, ref)
         elif typ == "cathedrale":

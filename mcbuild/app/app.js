@@ -713,7 +713,7 @@ new ResizeObserver(redimensionner).observe(canvas.parentElement);
 // ---------------------------------------------------------------- panneau
 // --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
 let echelle = 'ville', REFS = {}, graine = 0;
-const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale', chateau: 'Château' };
+const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale, temple', chateau: 'Château' };
 const MONUMENTS = ['cathedrale', 'chateau', 'guilde', 'tour'];
 function choisirEchelle(e) {
   echelle = e;
@@ -729,10 +729,18 @@ function remplirRefs() {
   const liste = REFS[t] || [];
   const avant = $('ref').value;
   $('ref').replaceChildren(new Option(liste.length ? 'au hasard (bâtisses validées)' : '—', ''),
-    ...liste.map((r) => new Option(`${r.nom} (${r.lieu})`, r.id)));
+    ...liste.map((r) => new Option(`${r.dediee ? '★ ' : ''}${r.nom} (${r.lieu})`, r.id)));
   $('ref').disabled = !liste.length;
   if (liste.some((r) => r.id === avant)) $('ref').value = avant;
+  majTaille();
 }
+function majTaille() { // ★ = reconstruite à l'identique : sa taille et son style sont les siens
+  const r = (REFS[$('type').value] || []).find((x) => x.id === $('ref').value);
+  const fixe = echelle === 'batiment' && !!(r && r.dediee);
+  $('taille').disabled = $('style').disabled = fixe;
+  $('note-ref').hidden = !fixe;
+}
+$('ref').addEventListener('change', majTaille);
 document.querySelectorAll('#echelles button').forEach((b) => { b.onclick = () => choisirEchelle(b.dataset.e); });
 $('type').addEventListener('change', remplirRefs);
 for (const m of [...MONUMENTS, 'remparts']) {
@@ -744,7 +752,7 @@ function programme() {
   const p = { echelle, style: $('style').value, graine, nom: '' };
   if (echelle === 'batiment') {
     Object.assign(p, { type: $('type').value, taille: $('taille').value, reference: $('ref').value || null });
-    p.nom = `${p.type}_${p.reference || p.style}_${p.taille}`;
+    p.nom = $('taille').disabled ? p.reference : `${p.type}_${p.reference || p.style}_${p.taille}`;
   } else {
     p.type = echelle; p.taille = 'moyen';
     p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
@@ -758,7 +766,7 @@ function programme() {
 function remplirDepuis(p) { // la phrase comprise remplit le formulaire
   choisirEchelle(p.echelle);
   $('style').value = p.style;
-  if (p.echelle === 'batiment') { $('type').value = p.type; $('taille').value = p.taille; remplirRefs(); }
+  if (p.echelle === 'batiment') { $('type').value = p.type; if (p.taille !== 'unique') $('taille').value = p.taille; remplirRefs(); }
   else {
     $('n-maisons').value = p.maisons;
     for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
@@ -767,6 +775,7 @@ function remplirDepuis(p) { // la phrase comprise remplit le formulaire
     $('c-remparts').dispatchEvent(new Event('change'));
   }
   $('ref').value = p.reference || '';
+  majTaille();
   graine = p.graine || 0;
 }
 async function occupe(bouton, fn) {
@@ -776,6 +785,7 @@ async function occupe(bouton, fn) {
 function decrire(c) {
   const det = c.details || {};
   const mons = (det.monuments || []).map(([t, r]) => (NOMS_TYPES[t] || t) + (r ? ` (inspiré de ${r})` : '')).join(', ');
+  if (c.taille === 'unique') return `${c.inspire}, reconstruit pour lui-même`;
   if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
   return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') +
     (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${c.remparts === 'carre' ? 'carrés' : 'en cercle'}` : '') +

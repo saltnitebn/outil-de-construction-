@@ -57,7 +57,7 @@ def cherche_nom(texte):
         mots = [i] + [m for m in _norm(r["nom"]).replace("-", " ").split() if len(m) > 4
                       and m not in ("chateau", "cathedrale", "palais", "eglise", "ville", "vieille", "petite",
                                     "venise", "maison", "grande", "mosquee", "fermes")]
-        if any(m in t for m in mots):
+        if any(m in t for m in mots + r.get("mots", [])):
             return r
     return None
 
@@ -74,7 +74,7 @@ def choisir(typ, style=None, rng=None, nom=None):
         r = tout().get(nom)
         if r and r["type"] == typ:
             return r
-    refs = [r for r in tout().values() if r["type"] == typ]
+    refs = [r for r in tout().values() if r["type"] == typ and not r.get("seule")]
     if not refs:
         return None
     for b in PROCHES.get(style, [style]):

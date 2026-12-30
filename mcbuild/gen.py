@@ -3,6 +3,7 @@
 Repère : x = est, y = haut, z = sud ; façade au sud. y = 0 = couche du sol
 (fondations, chemins) : la fonction du datapack pose le modèle à ~ ~-1 ~.
 """
+import itertools
 import math
 import random
 from functools import lru_cache
@@ -25,7 +26,7 @@ class Gen:
         self.v = Volume(size)
         self.st = STYLES[style] if isinstance(style, str) else style
         if clear:  # dégage le terrain au-dessus du sol (arbres, herbes)
-            self.fill("air", 0, 1, 0, size[0] - 1, size[1] - 1, size[2] - 1)
+            self.v.cells = dict.fromkeys(itertools.product(range(size[0]), range(1, size[1]), range(size[2])), B.AIR)
 
     def blk(self, k, **kw):
         b = _parse(self.st.get(k, k))
