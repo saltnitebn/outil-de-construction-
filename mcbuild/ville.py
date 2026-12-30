@@ -7,7 +7,7 @@ import math
 import random
 from collections import deque
 
-from . import batisses, chateau, gen, logis, references
+from . import batisses, chateau, gen, logis, pyramide, references
 from .formes import Bat, V4, dilate, disque, rect, ronge
 from .plan import _ROT, Volume
 from .styles import STYLES, stairs, slab
@@ -374,10 +374,13 @@ def _monuments(prog, rng):
     style, village, out = prog.get("style", "medieval"), prog.get("echelle") == "village", []
     if prog.get("reference") in references.tout():
         style = references.tout()[prog["reference"]].get("base", style)
-    for typ in ("chateau", "cathedrale", "guilde"):
+    for typ in ("chateau", "cathedrale", "guilde", "pyramide"):
         for _ in range(prog.get(typ, 0)):
             r = None
-            if typ == "guilde":
+            if typ == "pyramide":
+                r = pyramide.GENRES[pyramide.genre({"ref_pyramide": prog.get("ref_pyramide")})]
+                v = pyramide.gen(r["id"], "petit" if village else "moyen", rng, complexe=False)
+            elif typ == "guilde":
                 v = logis.guilde(prog.get("style_guilde") or style, rng)
             else:
                 nom = prog.get("ref_" + typ)
@@ -443,7 +446,7 @@ def _gen_ville(prog, rng, ech, monuments):
     P.rues |= place
     poses = []
     for typ, v, r in sorted(monuments, key=lambda m: -m[1].size[0] * m[1].size[2]):
-        ideal = {"chateau": R * .62, "cathedrale": rp + v.size[2] / 2 + 3, "guilde": rp + 24}[typ]
+        ideal = {"chateau": R * .62, "cathedrale": rp + v.size[2] / 2 + 3, "guilde": rp + 24, "pyramide": R * .62}[typ]
         if not _placer(P, g, v, ideal):
             return g.v, False
         poses.append((typ, r))

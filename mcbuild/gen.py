@@ -323,4 +323,4 @@ def gen_cathedrale(style, taille="grand", rng=None):
 
 # types proposés (maison, guilde, village : logis.py et ville.py)
 TYPES = {"tour": gen_tour, "cathedrale": gen_cathedrale}
-NOMS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place", "village"]
+NOMS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place", "pyramide", "village"]

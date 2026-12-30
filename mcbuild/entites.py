@@ -85,6 +85,8 @@ RESERVES = {
     "chateau": [("gold_ingot", 2, 8), ("book", 1, 3), ("golden_apple", 1, 1), ("iron_ingot", 3, 9), ("emerald", 1, 5),
                 ("candle", 2, 8), ("paper", 3, 12), ("clock", 1, 1)],
     "culte": [("candle", 4, 16), ("book", 1, 4), ("white_wool", 1, 4), ("gold_nugget", 2, 12), ("paper", 2, 8)],
+    "pyramide": [("gold_ingot", 2, 9), ("gold_nugget", 5, 20), ("emerald", 1, 4), ("lapis_lazuli", 3, 12), ("bone", 1, 5),
+                 ("paper", 2, 6), ("golden_apple", 1, 1), ("rotten_flesh", 1, 4)],
     "tonneau": [("wheat", 6, 32), ("potato", 4, 24), ("carrot", 4, 24), ("salmon", 2, 8), ("sweet_berries", 4, 16), ("beetroot", 4, 16),
                 ("coal", 4, 16)],
 }
