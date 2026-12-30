@@ -9,3 +9,6 @@ palette:
 etapes:
   - y0: BCB
   - y1: __b
+  - coffre 0 0 0 wheat 24 carrot 16
+  - coffre 1 0 0 bread 12 apple 8 emerald 3
+  - coffre 2 0 0 potato 20 beetroot 12

@@ -518,7 +518,7 @@ $('cherche').addEventListener('input', () => {
   tousBlocs.filter((n) => mots.every((m) => n.includes(m))).slice(0, 40).forEach((n) => {
     const b = document.createElement('button');
     b.textContent = n;
-    b.onclick = () => mettreEnBarre('minecraft:' + n).catch((e) => etat(e.message, true));
+    b.onclick = () => mettreEnBarre(n.includes(':') ? n : 'minecraft:' + n).catch((e) => etat(e.message, true));
     r.appendChild(b);
   });
 });
@@ -713,7 +713,7 @@ new ResizeObserver(redimensionner).observe(canvas.parentElement);
 // ---------------------------------------------------------------- panneau
 // --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
 let echelle = 'ville', REFS = {}, graine = 0;
-const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château' };
+const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château', place: 'Place de marché' };
 const GENRES = ['cathedrale', 'chateau', 'guilde']; // éléments dont on choisit le genre
 const NOMS_STYLES = { medieval: 'médiéval', nordique: 'nordique, viking', desert: 'désert, Égypte', grec: 'grec', marocain: 'marocain' };
 const REMPARTS = { naturel: 'naturels', cercle: 'en cercle', carre: 'carrés' };
@@ -740,7 +740,12 @@ function remplirRefs() {
 function majTaille() { // ★ = reconstruite à l'identique : sa taille et son style sont les siens
   const r = (REFS[$('type').value] || []).find((x) => x.id === $('ref').value);
   const fixe = echelle === 'batiment' && !!(r && r.dediee);
-  $('taille').disabled = $('style').disabled = fixe;
+  const place = $('type').value === 'place';
+  $('taille').disabled = fixe || place; $('style').disabled = fixe;
+  $('b-emplacements').hidden = !place;
+  $('l-largeur').textContent = place ? 'Largeur' : 'Largeur max'; $('l-profondeur').textContent = place ? 'Profondeur' : 'Profondeur max';
+  $('note-terrain').textContent = place ? 'Taille exacte en blocs. Vide : juste ce qu\'il faut pour les échoppes, avec 7 blocs entre deux comptoirs.'
+    : 'En blocs, pour tenir dans ton terrain. Laisse vide si tu as la place.';
   $('note-ref').hidden = !fixe;
 }
 $('ref').addEventListener('change', majTaille);
@@ -754,8 +759,10 @@ for (const m of [...MONUMENTS, 'remparts']) {
 function programme() {
   const p = { echelle, style: $('style').value, graine, nom: '' };
   if (echelle === 'batiment') {
-    Object.assign(p, { type: $('type').value, taille: $('taille').value, reference: $('ref').value || null });
-    p.nom = $('taille').disabled ? p.reference : `${p.type}_${p.reference || p.style}_${p.taille}`;
+    Object.assign(p, { type: $('type').value, taille: $('taille').value, reference: $('ref').value || null,
+      largeur: +$('largeur').value || null, profondeur: +$('profondeur').value || null });
+    if (p.type === 'place') { p.emplacements = +$('emplacements').value || null; p.nom = `place_${p.style}`; }
+    else p.nom = !$('note-ref').hidden ? p.reference : `${p.type}_${p.reference || p.style}_${p.taille}`;
   } else {
     p.type = echelle; p.taille = 'moyen';
     p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
@@ -770,7 +777,8 @@ function programme() {
 function remplirDepuis(p) { // la phrase comprise remplit le formulaire
   choisirEchelle(p.echelle);
   $('style').value = p.style;
-  if (p.echelle === 'batiment') { $('type').value = p.type; if (p.taille !== 'unique') $('taille').value = p.taille; remplirRefs(); }
+  if (p.echelle === 'batiment') { $('type').value = p.type; if ([...$('taille').options].some((o) => o.value === p.taille)) $('taille').value = p.taille;
+    $('largeur').value = p.largeur || ''; $('profondeur').value = p.profondeur || ''; if (p.type === 'place') $('emplacements').value = p.emplacements || ''; remplirRefs(); }
   else {
     $('n-maisons').value = p.maisons;
     for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
@@ -791,6 +799,7 @@ function decrire(c) {
   const det = c.details || {};
   const mons = (det.monuments || []).map(([t, r]) => (NOMS_TYPES[t] || t) + (r ? ` (inspiré de ${r})` : '')).join(', ');
   if (c.taille === 'unique') return `${c.inspire}, reconstruit pour lui-même`;
+  if (c.type === 'place') return `Place de marché ${c.style} de ${c.taille} · ${(det.emplacements || []).length} emplacements d'échoppes`;
   if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
   return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') +
     (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${REMPARTS[c.remparts]}` : '') +

@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import blocks as B
-from . import batisses, demande, export, gen, maj, plan, references, render, textures
+from . import batisses, demande, entites, export, gen, maj, plan, references, render, textures
 from .styles import STYLES
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
@@ -145,6 +145,8 @@ def info_bloc(texte):
 def vers_json(v):
     X, Y, Z = v.size
     pal, idx = [], {}
+    meta = dict(getattr(v, "meta", None) or {})
+    meta["entites"] = [[*p, e] for p, _, e in entites.valides(v)]   # panneaux et coffres, rendus tels quels à l'export
     data = bytearray(2 * X * Y * Z)
     for (x, y, z), b in v.cells.items():
         k = idx.get(b)
@@ -152,9 +154,9 @@ def vers_json(v):
             pal.append(b.full())
             k = idx[b] = len(pal)
         struct.pack_into("<H", data, 2 * (x + X * (z + Z * y)), k)
-    return {"nom": (getattr(v, "meta", None) or {}).get("nom", "construction"), "taille": [X, Y, Z],
+    return {"nom": meta.get("nom", "construction"), "taille": [X, Y, Z],
             "palette": pal, "infos": [info_bloc(p) for p in pal],
-            "blocs": base64.b64encode(bytes(data)).decode(), "meta": getattr(v, "meta", {}) or {}}
+            "blocs": base64.b64encode(bytes(data)).decode(), "meta": meta}
 
 
 def depuis_json(d):
@@ -171,6 +173,8 @@ def depuis_json(d):
             z, x = divmod(r, X)
             v.cells[(x, y, z)] = pal[k - 1]
     v.meta = dict(d.get("meta") or {})
+    for x, y, z, e in v.meta.pop("entites", None) or []:
+        v.entites[x, y, z] = e
     v.meta["nom"] = demande._slug(d.get("nom") or v.meta.get("nom") or "construction")
     v.meta.setdefault("sol", True)
     return v
@@ -384,6 +388,12 @@ def _fenetre_native(url):
 
 
 def lancer(port=8765, ouvrir_fenetre=True):
+    perso = os.path.join(DONNEES, "blocs_mods.json")   # blocs d'autres mods de l'utilisateur
+    if os.path.exists(perso):
+        try:
+            B.charger_mods(perso)
+        except ValueError as e:
+            print(e)
     if sys.stdout is None:  # exe sans console
         sys.stdout = sys.stderr = open(os.devnull, "w")
     try:

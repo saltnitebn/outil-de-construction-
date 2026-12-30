@@ -1,5 +1,9 @@
 """Aperçu isométrique PNG (approximatif) pour vérifier un plan sans lancer le jeu."""
+import hashlib
+
 from PIL import Image, ImageDraw
+
+from . import blocks
 
 COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
     ("cherry_leaves", (229, 173, 194)), ("leaves", (58, 98, 40)), ("granite", (154, 107, 89)), ("poppy", (200, 40, 30)),
@@ -44,6 +48,10 @@ COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
 
 
 def color(name):
+    if name in blocks.MODS:
+        c = blocks.MODS[name]["couleur"]
+        h = hashlib.md5(name.encode()).digest()
+        return c or (90 + h[0] % 90, 80 + h[1] % 80, 70 + h[2] % 70)
     for frag, c in COLORS:
         if frag in name:
             return c
@@ -53,6 +61,8 @@ def color(name):
 def shape(b):
     """Boîte (x0,y0,z0,x1,y1,z1) dans le cube unité."""
     n, p = b.name, b.props
+    if n in blocks.MODS:
+        return blocks.tourner_boite(blocks.MODS[n]["boite"], p.get("facing"))
     if n.endswith("_slab"):
         return {"top": (0, .5, 0, 1, 1, 1), "bottom": (0, 0, 0, 1, .5, 1)}.get(p.get("type"), (0, 0, 0, 1, 1, 1))
     if n.endswith("_carpet"):
@@ -79,6 +89,8 @@ _SEE = ("air", "glass", "pane", "fence", "door", "bars", "leaves", "water", "rod
 
 
 def _opaque(b):
+    if b is not None and b.name in blocks.MODS:
+        return blocks.registry()[b.name][2] == 1
     return b is not None and shape(b) == (0, 0, 0, 1, 1, 1) and not any(t in b.name for t in _SEE)
 
 
