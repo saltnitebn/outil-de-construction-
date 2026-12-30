@@ -2,6 +2,14 @@
 from PIL import Image, ImageDraw
 
 COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
+    ("light_blue_", (90, 160, 205)), ("light_gray_", (150, 150, 145)), ("polished_tuff", (98, 104, 100)),
+    ("tuff", (104, 107, 98)), ("moss_block", (89, 110, 45)), ("moss_carpet", (89, 110, 45)), ("iron", (150, 152, 152)),
+    ("mangrove", (118, 54, 49)), ("packed_mud", (142, 107, 80)),
+    ("smooth_stone", (158, 158, 158)), ("dark_prismarine", (52, 92, 76)), ("prismarine", (99, 172, 158)),
+    ("spruce_log", (59, 38, 17)), ("blackstone", (48, 43, 50)), ("lime_", (112, 185, 26)), ("pink_", (237, 141, 172)),
+    ("cobweb", (228, 233, 234)), ("magenta_", (189, 68, 179)), ("cauldron", (74, 73, 74)), ("snow", (249, 254, 254)),
+    ("acacia", (168, 90, 50)), ("jungle", (160, 115, 80)), ("target", (226, 170, 158)), ("smoker", (90, 85, 78)),
+    ("grindstone", (140, 140, 140)), ("anvil", (70, 70, 70)), ("loom", (140, 118, 90)), ("item_frame", (170, 130, 80)),
     ("oxidized", (82, 162, 132)), ("weathered", (100, 150, 110)), ("copper", (192, 107, 79)),
     ("calcite", (223, 224, 220)), ("quartz", (236, 230, 223)), ("gold", (246, 208, 61)),
     ("deepslate", (72, 72, 78)), ("andesite", (132, 134, 133)), ("diorite", (188, 188, 189)),
@@ -18,7 +26,7 @@ COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
     ("red_", (176, 46, 38)), ("white_", (233, 236, 236)), ("yellow_", (248, 197, 39)),
     ("blue_", (53, 57, 157)), ("green_", (84, 109, 27)), ("black_", (29, 29, 33)),
     ("brown_", (114, 71, 40)), ("orange_", (240, 118, 19)), ("gray_", (62, 68, 71)),
-    ("stripped_spruce", (115, 89, 52)), ("spruce", (90, 62, 36)),
+    ("stripped_spruce", (115, 89, 52)), ("spruce", (115, 85, 49)),
     ("stripped_oak", (177, 144, 86)), ("dark_oak", (66, 43, 20)), ("oak", (162, 130, 78)),
     ("birch", (192, 175, 121)), ("barrel", (125, 92, 52)), ("chest", (164, 116, 46)),
     ("hay", (166, 136, 38)), ("melon", (111, 145, 30)), ("pumpkin", (198, 118, 24)),
@@ -49,6 +57,10 @@ def shape(b):
         return (0, .8, 0, 1, 1, 1) if p.get("half") == "top" else (0, 0, 0, 1, .2, 1)
     if n.endswith("_fence") or n.endswith("_wall"):
         return (.35, 0, .35, .65, 1, .65)
+    if n.endswith("_rod") or n == "chain":
+        return (.42, 0, .42, .58, 1, .58)
+    if n == "iron_bars":
+        return (.3, 0, .3, .7, 1, .7)
     if "lantern" in n:
         return (.3, .1, .3, .7, .6, .7) if p.get("hanging") == "true" else (.3, 0, .3, .7, .5, .7)
     if "candle" in n or "pot" in n:

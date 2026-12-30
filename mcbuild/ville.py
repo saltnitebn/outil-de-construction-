@@ -8,7 +8,7 @@ gen_ville(prog)  : place centrale, rues rayonnantes + rue circulaire, maisons va
 import math
 import random
 
-from . import gen, references
+from . import batisses, gen, references
 from .gen import Gen, OPP, maison
 from .plan import _ROT, Volume
 from .styles import STYLES, slab, stairs
@@ -93,6 +93,8 @@ def mur_crenele(g, pts, h, ep=2):
 def gen_chateau(style="medieval", taille="grand", rng=None, ref=None):
     rng = rng or random.Random(0)
     ref = ref or references.choisir("chateau", style, rng)
+    if ref and ref["id"] in batisses.DEDIEES:
+        return batisses.DEDIEES[ref["id"]](rng)
     st = references.palette(ref) if ref else dict(STYLES[style])
     if ref and ref.get("plan") == "japonais":
         return gen_tenshu(st, taille, ref)
@@ -348,6 +350,9 @@ def _gen_ville(prog, rng, ech):
     for _ in range(prog.get("cathedrale", 0)):
         r2 = references.choisir("cathedrale", style, rng, prog.get("ref_cathedrale"))
         st2 = references.palette(r2) if r2 else style
+        if r2 and r2["id"] in batisses.DEDIEES:
+            monuments.append(("cathedrale", _sans_air(batisses.DEDIEES[r2["id"]](rng)), r2))
+            continue
         v = gen.gen_cathedrale(st2, (r2 or {}).get("taille", "grand") if not village else "moyen", rng) \
             if isinstance(st2, str) else _cathedrale_ref(r2, village, rng)
         monuments.append(("cathedrale", _sans_air(v), r2))

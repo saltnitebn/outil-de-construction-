@@ -132,3 +132,23 @@ def test_demande_ville_complete():
     assert d["inspire"] == "Château de Neuschwanstein" and sum(v.counts().values()) > 3000
     valides = {b["id"] for b in references.valides()}
     assert set(references.tout()) <= valides  # uniquement des bâtisses validées
+
+
+@pytest.mark.parametrize("phrase, ident, lieux", [
+    ("palais de Westminster", "westminster", [(73, 1, 23), (53, 1, 23), (97, 1, 23), (106, 1, 8), (133, 46, 10), (11, 47, 10)]),
+    ("cathédrale de Cologne", "cologne", [(30, 1, 23), (50, 1, 49), (14, 47, 87), (46, 47, 88)]),
+    ("une église en bois", "borgund", [(17, 2, 30), (17, 2, 14), (10, 2, 30)]),
+    ("Kiyomizu-dera", "kiyomizu", [(42, 17, 47), (42, 17, 18), (11, 16, 19), (69, 2, 51)]),
+])
+def test_batisses_dediees(phrase, ident, lieux):
+    """La phrase donne LA bâtisse, et on peut aller à pied de l'entrée jusqu'à chaque lieu important."""
+    from mcbuild import demande, marche
+    v, d = demande.generer(phrase)
+    assert d["reference"] == ident and d["taille"] == "unique"
+    vus = marche.accessible(v)
+    assert [p for p in lieux if p not in vus] == []
+
+
+def test_nom_seul_donne_une_ville():
+    from mcbuild import demande
+    assert demande.comprendre("Carcassonne")["echelle"] == "ville"
