@@ -23,6 +23,8 @@ Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
   une cathédrale, un château et des remparts en cercle », « château comme Neuschwanstein ».
 - **Place de marché** (`mcbuild/place.py`) : « place de marché avec 6 échoppes largeur=40 profondeur=30 ». Taille exacte,
   emplacements vides de 5×4, au moins 7 blocs entre deux comptoirs ; leurs coordonnées sont affichées par `vite`.
+- **Pyramides** (`mcbuild/pyramide.py`) : « grande pyramide égyptienne » (Khéops : couloirs, grande galerie, chambres de la reine
+  et du roi) ou « pyramide maya » (El Castillo : quatre escaliers, temple, trône du jaguar à l'intérieur). Seule ou dans une ville.
 - **Tenir dans un terrain** : `largeur=` et `profondeur=` donnent la taille maximale de n'importe quel bâtiment seul.
 - **Blocs d'autres mods** : un fichier JSON suffit ([docs/BLOCS_MODS.md](docs/BLOCS_MODS.md)).
 - **Panneaux et coffres** : textes et contenus sont enregistrés dans le `.schem` et le datapack.
@@ -56,7 +58,7 @@ python -m mcbuild vite "cathedrale style=gothique taille=immense graine=7"  # pa
 ```
 Aucune IA ni plan bloc par bloc : la phrase est lue par mots-clés (`mcbuild/demande.py`) puis un
 **générateur paramétrique** (`mcbuild/gen.py`) construit le bâtiment complet, intérieur compris.
-- Types : `maison`, `guilde` (taverne, auberge), `tour` (donjon, phare), `cathedrale` (église, chapelle, basilique), `village` (+ nombre de maisons).
+- Types : `maison`, `guilde` (taverne, auberge), `tour` (donjon, phare), `pyramide` (égyptienne, maya), `cathedrale` (église, chapelle, basilique), `village` (+ nombre de maisons).
 - Styles (`mcbuild/styles.py`) : `medieval`, `baroque`, `gothique`, `japonais`, `nordique`, `desert` (+ synonymes : viking, rococo, moyen âge…).
 - Tailles : `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
 - Pose : `/function construction:<nom>` place le bâtiment avec son sol (fondations, chemins) à vos pieds.

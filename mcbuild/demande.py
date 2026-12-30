@@ -6,6 +6,7 @@
     et des remparts en cercle »                       -> ville + monuments + enceinte ronde
   « château comme Neuschwanstein »                    -> château inspiré de la référence validée
   « place de marché avec 6 échoppes »                 -> place, emplacements vides de 5×4 à garnir
+  « pyramide maya », « grande pyramide égyptienne »      -> pyramide visitable (mcbuild/pyramide.py)
   « guilde largeur=40 profondeur=30 »                 -> le plus grand qui tient dans ce terrain (taille exacte pour une place)
 On peut forcer un paramètre : « cathedrale style=gothique taille=immense graine=4 ».
 Le programme (dict) est aussi ce que remplit l'écran « Que veux-tu bâtir ? » de l'atelier.
@@ -15,13 +16,13 @@ import random
 import re
 import unicodedata
 
-from . import batisses, blocks, chateau, entites, gen, logis, place, references, ville
+from . import batisses, blocks, chateau, entites, gen, logis, place, pyramide, references, ville
 from .plan import Volume
 from .styles import ALIAS, STYLES
 
 ECHELLES = ["batiment", "village", "ville", "pays", "empire", "continent"]
-BATIMENTS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place"]
-MONUMENTS = ["cathedrale", "chateau", "guilde", "tour"]
+BATIMENTS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place", "pyramide"]
+MONUMENTS = ["cathedrale", "chateau", "guilde", "pyramide", "tour"]
 
 TYPE_MOTS = {
     "cathedrale": "cathedrale", "basilique": "cathedrale", "eglise": "cathedrale",
@@ -34,6 +35,7 @@ TYPE_MOTS = {
     "maison": "maison", "chaumiere": "maison", "cabane": "maison", "chalet": "maison",
     "manoir": "maison", "ferme": "maison",
     "place": "place", "marche": "place", "agora": "place", "forum": "place",
+    "pyramide": "pyramide", "kheops": "pyramide", "gizeh": "pyramide", "kukulkan": "pyramide", "chichen": "pyramide", "castillo": "pyramide",
     "pays": "pays", "royaume": "pays", "empire": "empire", "continent": "continent",
 }
 TAILLE_MOTS = {"petit": "petit", "petite": "petit", "mini": "petit", "chapelle": "petit",
@@ -46,7 +48,8 @@ NOMBRES = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "si
 STYLE_DEFAUT = {"cathedrale": "gothique"}
 PARAMS = ("type", "echelle", "style", "taille", "n", "maisons", "emplacements", "graine", "nom", "largeur", "profondeur")
 TAILLES = ["immense", "grand", "moyen", "petit", "mini", "nain"]
-TAILLE_DEFAUT = {"cathedrale": "grand", "chateau": "grand"}
+MAYA = r"\b(maya|mexi|yucatan|chichen|kukulkan|castillo)"
+TAILLE_DEFAUT = {"pyramide": "grand", "cathedrale": "grand", "chateau": "grand"}
 
 
 def _norm(t):
@@ -87,7 +90,7 @@ def _pas_compris(texte, mots):
         if proche:
             return ValueError(f"Je n'ai pas compris « {texte.strip()} ». Tu voulais dire « {proche[0]} » ?")
     return ValueError(f"Je n'ai pas compris quoi bâtir dans « {texte.strip()} ». Je sais faire : maison, guilde, tour, cathédrale "
-                      "(église, temple, mosquée), château, place de marché, village, ville, ou une bâtisse validée par son nom "
+                      "(église, temple, mosquée), château, pyramide, place de marché, village, ville, ou une bâtisse validée par son nom "
                       "(« Neuschwanstein », « Carcassonne »).")
 
 
@@ -109,6 +112,10 @@ def comprendre(texte):
                 else TYPE_MOTS[m]) for i, m in enumerate(mots) if m in TYPE_MOTS or m.rstrip("sx") in TYPE_MOTS]
     if re.search(r"(echoppe|boutique|magasin|etal|stand)s?( \w+)? marche", t_libre):   # une échoppe n'est pas une place
         trouves = [(i, ty) for i, ty in trouves if ty != "place"]
+    if re.search(MAYA, t_libre):   # « temple maya », « El Castillo » : une pyramide à degrés
+        trouves = [(i, "pyramide" if mots[i].startswith("temple") else ty) for i, ty in trouves]
+    if "azteque" in t_libre and any(ty == "pyramide" for _, ty in trouves):
+        raise ValueError("Je sais faire les pyramides égyptiennes et mayas, pas encore les aztèques.")
     types = [ty for _, ty in trouves]
     # échelle : le plus grand ensemble nommé ; sinon un bâtiment seul (le premier nommé)
     echelle = forced.get("echelle") or next((e for e in reversed(ECHELLES[1:]) if e in types), "batiment")
@@ -152,6 +159,13 @@ def comprendre(texte):
                 maisons=max(1, min(int(n), 300)), reference=(ref or {}).get("id"))
     if largeur or profondeur:
         prog.update(largeur=largeur, profondeur=profondeur)
+    if typ == "pyramide" or "pyramide" in types:
+        quel = "maya" if re.search(MAYA, t_libre) else "egyptienne"
+        if typ == "pyramide":
+            prog["reference"] = quel
+            prog["style"] = "medieval" if quel == "maya" else "desert"
+        else:
+            prog["ref_pyramide"] = quel
     if typ == "place":
         k = _entier(forced, "emplacements", 1, 200) or _entier(forced, "n", 1, 200)
         for i, m in enumerate(mots):
@@ -181,6 +195,8 @@ def comprendre(texte):
         nom = forced["nom"]
     elif echelle in ("village", "ville"):
         nom = _slug(f"{echelle}_{style}_{prog['maisons']}")
+    elif typ == "pyramide":
+        nom = _slug(f"pyramide_{prog['reference']}_{taille}")
     else:
         nom = _slug(f"{typ}_{(ref or {}).get('id') or style}_{taille}")
     prog["nom"] = nom
@@ -217,7 +233,7 @@ def generer(demande):
         elif d["taille"] == "unique" and (not isinstance(demande, str) or "nom=" not in demande):
             d["nom"] = ref["id"]
         info["reference"] = (ref or {}).get("nom")
-        quoi = f"{d['type']} {d['style']} {d['taille']}"
+        quoi = f"pyramide {ref['id']} {d['taille']}" if d["type"] == "pyramide" else f"{d['type']} {d['style']} {d['taille']}"
     entites.garnir(v, d.get("type") if ech == "batiment" else "maison", d["graine"])
     d["inspire"] = info.get("reference")
     d["details"] = info
@@ -232,6 +248,10 @@ def _batir(d, rng):
     ref = references.tout().get(d.get("reference") or "")
     if typ == "place":
         return place.gen(d["style"], rng, d.get("emplacements"), d.get("largeur"), d.get("profondeur")), None
+    if typ == "pyramide":
+        quel = pyramide.genre(d)
+        d["reference"] = quel
+        return pyramide.gen(quel, d["taille"], rng, d.get("complexe", True)), pyramide.GENRES[quel]
     if ref and ref["id"] in batisses.DEDIEES:  # bâtisse reconstruite pour elle-même
         d["type"], d["taille"] = ref["type"], "unique"
         return batisses.DEDIEES[ref["id"]](rng), ref
@@ -299,6 +319,9 @@ def _variantes(d, L, P):
         return [{"murs": (w, l, 1 if m == 7 else 3 if w * l > 143 else 2)} for w, l in sorted(dims, key=lambda q: -q[0] * q[1])]
     if typ == "guilde":
         return [{}, {"cour": False}]
+    if typ == "pyramide":
+        seul = [True, False] if pyramide.genre(d) == "egyptienne" else [True]
+        return [{"taille": ta, "complexe": c} for ta in tailles if ta != "nain" for c in seul]
     if typ == "chateau" and d["style"] != "japonais" and not (ref and ref.get("base") == "japonais"):
         # le plan le plus vaste qui tient ; une référence nommée garde le sien
         rs = [ref] if ref else [r for r in references.tout().values() if r["type"] == "chateau" and r.get("base") != "japonais" and not r.get("seule")]

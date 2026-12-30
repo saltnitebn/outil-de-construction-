@@ -328,3 +328,40 @@ def test_structure_du_datapack(tmp_path):
     assert {tuple(map(int, b["pos"])): pal[int(b["state"])] for b in f["blocks"]} == {p: b.id for p, b in v.cells.items()}
     pleins = [b for b in f["blocks"] if "nbt" in b]
     assert pleins and all(str(b["nbt"]["id"]) in ("minecraft:chest", "minecraft:barrel") and len(b["nbt"]["Items"]) for b in pleins)
+
+
+@pytest.mark.parametrize("taille", ["mini", "petit", "moyen", "grand", "immense"])
+@pytest.mark.parametrize("quel", ["egyptienne", "maya"])
+def test_pyramides_visitables(quel, taille):
+    """De l'extérieur, on atteint à pied chaque salle (un coffre rempli dans chacune), et le temple au sommet chez les Mayas."""
+    from mcbuild import demande, marche
+    v, d = demande.generer(f"pyramide {quel} taille={taille}")
+    assert d["type"] == "pyramide" and d["reference"] == quel and quel in d["nom"]
+    vus = marche.accessible(v)
+    coffres = [p for p, b in v.cells.items() if b.name == "chest"]
+    assert len(coffres) >= (4 if quel == "egyptienne" else 2) and all(v.entites[p]["objets"] for p in coffres)
+    assert [p for p in coffres if not any((p[0] + a, p[1], p[2] + b) in vus for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))] == []
+    for a in ((1, 0), (-1, 0), (0, 1), (0, -1)) if quel == "maya" else ():   # les quatre escaliers mènent en haut
+        c, h = v.size[0] // 2, max(p[1] for p in coffres)
+        T = next(k for k in range(1, c) if v.cells[c + a[0] * k, h - 1, c + a[1] * k].name == "stone_brick_stairs")
+        assert (c + a[0] * T, h, c + a[1] * T) in vus
+
+
+@pytest.mark.parametrize("phrase, quel", [("une pyramide", "egyptienne"), ("Khéops", "egyptienne"), ("temple maya", "maya"),
+                                          ("El Castillo", "maya"), ("grande pyramide de Chichén Itzá", "maya")])
+def test_phrases_pyramide(phrase, quel):
+    from mcbuild import demande
+    d = demande.comprendre(phrase)
+    assert (d["type"], d["reference"]) == ("pyramide", quel)
+    with pytest.raises(ValueError, match="aztèques"):
+        demande.comprendre("pyramide aztèque")
+
+
+def test_pyramide_en_ville_et_terrain():
+    from mcbuild import demande
+    v, d = demande.generer("ville de 15 maisons en Egypte avec une pyramide")
+    assert [m[0] for m in d["details"]["monuments"]] == ["pyramide"] and any(b.name == "gold_block" for b in v.cells.values())
+    v, _ = demande.generer("pyramide largeur=50 profondeur=50")
+    assert v.size[0] <= 50 and v.size[2] <= 50
+    with pytest.raises(ValueError, match="Le plus petit fait"):
+        demande.generer("pyramide largeur=20 profondeur=20")

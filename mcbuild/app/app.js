@@ -713,11 +713,11 @@ new ResizeObserver(redimensionner).observe(canvas.parentElement);
 // ---------------------------------------------------------------- panneau
 // --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
 let echelle = 'ville', REFS = {}, graine = 0;
-const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château', place: 'Place de marché' };
-const GENRES = ['cathedrale', 'chateau', 'guilde']; // éléments dont on choisit le genre
+const NOMS_TYPES = { maison: 'Maison', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château', pyramide: 'Pyramide', place: 'Place de marché' };
+const GENRES = ['cathedrale', 'chateau', 'guilde', 'pyramide']; // éléments dont on choisit le genre
 const NOMS_STYLES = { medieval: 'médiéval', nordique: 'nordique, viking', desert: 'désert, Égypte', grec: 'grec', marocain: 'marocain' };
 const REMPARTS = { naturel: 'naturels', cercle: 'en cercle', carre: 'carrés' };
-const MONUMENTS = ['cathedrale', 'chateau', 'guilde', 'tour'];
+const MONUMENTS = ['cathedrale', 'chateau', 'guilde', 'pyramide', 'tour'];
 function choisirEchelle(e) {
   echelle = e;
   for (const b of document.querySelectorAll('#echelles button')) b.classList.toggle('actif', b.dataset.e === e);
@@ -731,7 +731,7 @@ function remplirRefs() {
   const t = echelle === 'batiment' ? $('type').value : 'ville';
   const liste = REFS[t] || [];
   const avant = $('ref').value;
-  $('ref').replaceChildren(new Option(liste.length ? 'au hasard (bâtisses validées)' : '—', ''),
+  $('ref').replaceChildren(...(t === 'pyramide' ? [] : [new Option(liste.length ? 'au hasard (bâtisses validées)' : '—', '')]),
     ...liste.map((r) => new Option(`${r.dediee ? '★ ' : ''}${r.nom} (${r.lieu})`, r.id)));
   $('ref').disabled = !liste.length;
   if (liste.some((r) => r.id === avant)) $('ref').value = avant;
@@ -741,7 +741,7 @@ function majTaille() { // ★ = reconstruite à l'identique : sa taille et son s
   const r = (REFS[$('type').value] || []).find((x) => x.id === $('ref').value);
   const fixe = echelle === 'batiment' && !!(r && r.dediee);
   const place = $('type').value === 'place';
-  $('taille').disabled = fixe || place; $('style').disabled = fixe;
+  $('taille').disabled = fixe || place; $('style').disabled = fixe || (echelle === 'batiment' && $('type').value === 'pyramide'); // le genre de pyramide dit déjà les blocs
   $('b-emplacements').hidden = !place;
   $('l-largeur').textContent = place ? 'Largeur' : 'Largeur max'; $('l-profondeur').textContent = place ? 'Profondeur' : 'Profondeur max';
   $('note-terrain').textContent = place ? 'Taille exacte en blocs. Vide : juste ce qu\'il faut pour les échoppes, avec 7 blocs entre deux comptoirs.'
@@ -767,7 +767,7 @@ function programme() {
     p.type = echelle; p.taille = 'moyen';
     p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
     for (const m of MONUMENTS) p[m] = $('c-' + m).checked ? Math.max(1, +$('n-' + m).value || 1) : 0;
-    p.ref_cathedrale = $('g-cathedrale').value; p.ref_chateau = $('g-chateau').value; p.style_guilde = $('g-guilde').value;
+    p.ref_cathedrale = $('g-cathedrale').value; p.ref_chateau = $('g-chateau').value; p.style_guilde = $('g-guilde').value; p.ref_pyramide = $('g-pyramide').value;
     p.remparts = $('c-remparts').checked ? $('forme').value : 'aucun';
     p.reference = $('ref').value || null;
     p.nom = `${echelle}_${p.style}_${p.maisons}`;
@@ -782,12 +782,12 @@ function remplirDepuis(p) { // la phrase comprise remplit le formulaire
   else {
     $('n-maisons').value = p.maisons;
     for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
-    $('g-cathedrale').value = p.ref_cathedrale || ''; $('g-chateau').value = p.ref_chateau || ''; $('g-guilde').value = p.style_guilde || '';
+    $('g-cathedrale').value = p.ref_cathedrale || ''; $('g-chateau').value = p.ref_chateau || ''; $('g-guilde').value = p.style_guilde || ''; $('g-pyramide').value = p.ref_pyramide || 'egyptienne';
     const r = p.remparts || (p.echelle === 'ville' ? 'naturel' : 'aucun');
     $('c-remparts').checked = r !== 'aucun'; if (r !== 'aucun') $('forme').value = r;
     $('c-remparts').dispatchEvent(new Event('change'));
   }
-  $('ref').value = p.reference || '';
+  if (p.reference || p.type !== 'pyramide') $('ref').value = p.reference || '';
   majTaille();
   graine = p.graine || 0;
 }
@@ -800,6 +800,7 @@ function decrire(c) {
   const mons = (det.monuments || []).map(([t, r]) => (NOMS_TYPES[t] || t) + (r ? ` (inspiré de ${r})` : '')).join(', ');
   if (c.taille === 'unique') return `${c.inspire}, reconstruit pour lui-même`;
   if (c.type === 'place') return `Place de marché ${c.style} de ${c.taille} · ${(det.emplacements || []).length} emplacements d'échoppes`;
+  if (c.type === 'pyramide') return `Pyramide ${c.reference === 'maya' ? 'maya' : 'égyptienne'}, taille ${c.taille}, d'après « ${c.inspire} »`;
   if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
   return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') +
     (c.remparts && c.remparts !== 'aucun' ? ` · remparts ${REMPARTS[c.remparts]}` : '') +
@@ -867,6 +868,7 @@ async function demarrer() {
   $('type').value = 'chateau'; $('style').value = 'medieval'; $('taille').value = 'grand';
   REFS = l.references || {};
   for (const m of GENRES) {
+    if (m === 'pyramide') { $('g-pyramide').replaceChildren(...REFS.pyramide.map((r) => new Option(`${r.nom} (${r.lieu})`, r.id))); continue; }
     const groupe = (nom, opts) => { const o = document.createElement('optgroup'); o.label = nom; o.append(...opts); return o; };
     $('g-' + m).replaceChildren(new Option('comme le reste', ''), groupe('Style', l.styles.map((v) => new Option(NOMS_STYLES[v] || v, v))),
       ...(REFS[m] ? [groupe('Bâtisse validée', REFS[m].map((r) => new Option(`${r.dediee ? '★ ' : ''}${r.nom}`, r.id)))] : []));
