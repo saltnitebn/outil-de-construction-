@@ -12,7 +12,7 @@ import random
 import re
 import unicodedata
 
-from . import batisses, gen, references, ville
+from . import batisses, blocks, gen, logis, references, ville
 from .styles import ALIAS, STYLES
 
 ECHELLES = ["batiment", "village", "ville", "pays", "empire", "continent"]
@@ -84,7 +84,7 @@ def comprendre(texte):
             if m in STYLES:
                 style = m; break
         for k, v in ALIAS.items():
-            if not style and k in t_libre:
+            if not style and re.search(r"\b" + k, t_libre):
                 style = v
     style = ALIAS.get(style, style) or (ref or {}).get("base") or STYLE_DEFAUT.get(typ, "medieval")
     if style not in STYLES:
@@ -114,11 +114,11 @@ def comprendre(texte):
             prog["ref_" + ref["type"]] = ref["id"]
             prog["reference"] = None
         if any(m.startswith(("rempart", "muraille", "enceinte", "fortif")) for m in mots):
-            prog["remparts"] = "carre" if re.search(r"carre|rectang", t_libre) else "cercle"
-        elif "sans remparts" in t_libre or "sans muraille" in t_libre:
-            prog["remparts"] = "aucun"
+            prog["remparts"] = "aucun" if re.search(r"(sans|pas de) (rempart|muraille|enceinte)", t_libre) else \
+                "carre" if re.search(r"carre|rectang", t_libre) else \
+                "cercle" if re.search(r"cercle|rond|circul", t_libre) else "naturel"
         else:
-            prog["remparts"] = None  # défaut : ville = cercle, village = aucun
+            prog["remparts"] = None  # défaut : ville = naturel, village = aucun
     graine = int(forced["graine"]) if forced.get("graine", "").isdigit() else sum(map(ord, t))
     prog["graine"] = graine
     if forced.get("nom"):
@@ -161,14 +161,18 @@ def generer(demande):
         elif typ == "cathedrale":
             if not (ref and ref["type"] == "cathedrale"):
                 # variété : le style seul, ou une cathédrale validée de la même famille
-                ref = rng.choice([None] + [r for r in references.tout().values()
-                                           if r["type"] == "cathedrale" and r.get("base") == d["style"]])
-            st = references.palette(ref) if ref else d["style"]
-            if ref:
-                st["coiffe"] = ref.get("coiffe", st.get("coiffe"))
-            v = gen.gen_cathedrale(st, d["taille"], rng)
+                ref = None if d["style"] in ville.CULTE_PROPRE else rng.choice([None] + [r for r in references.tout().values() if r["type"] == "cathedrale"
+                                           and r.get("base") == d["style"] and not r.get("seule")])
+            v = ville.gen_culte(d["style"], d["taille"], rng, ref)
         elif typ == "guilde":
-            v = gen.TYPES["guilde"](d["style"], taille=d["taille"], rng=rng)
+            v = logis.guilde(d["style"], rng, d["taille"])
+        elif typ == "maison":
+            t = {"petit": (7, 7, 1), "moyen": (9, 9, 2), "grand": (11, 11, 2), "immense": (13, 13, 3)}[d["taille"]]
+            v = logis.maison(d["style"], *t, rng)
+            for x in range(v.size[0]):  # posée seule : un peu de terrain autour
+                for z in range(v.size[2]):
+                    if v.get(x, 0, z) is None:
+                        v.cells[x, 0, z] = blocks.parse("grass_block")
         else:
             v = gen.TYPES[typ](d["style"], taille=d["taille"], rng=rng)
         info = {"reference": (ref or {}).get("nom")}

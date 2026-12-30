@@ -54,7 +54,7 @@ def test_tous_les_generateurs_rapides(tmp_path):
     import time
     from mcbuild import demande, gen
     from mcbuild.styles import STYLES
-    for typ in gen.TYPES:
+    for typ in gen.NOMS:
         for style in STYLES:
             t0 = time.perf_counter()
             v, _ = demande.generer(f"{typ} {style} petit n=3")
@@ -125,7 +125,7 @@ def test_demande_ville_complete():
     p = demande.comprendre("ville de 50 maisons avec une cathédrale et un château et des remparts en forme de cercle")
     assert (p["echelle"], p["maisons"], p["cathedrale"], p["chateau"], p["remparts"]) == ("ville", 50, 1, 1, "cercle")
     v, d = demande.generer(p)
-    assert d["details"]["maisons"] >= 47 and [m for m, _ in d["details"]["monuments"]] == ["cathedrale", "chateau"]
+    assert d["details"]["maisons"] >= 47 and sorted(m for m, _ in d["details"]["monuments"]) == ["cathedrale", "chateau"]
     p = demande.comprendre("château comme Neuschwanstein")
     assert (p["echelle"], p["type"], p["reference"]) == ("batiment", "chateau", "neuschwanstein")
     v, d = demande.generer(p)
@@ -152,3 +152,53 @@ def test_batisses_dediees(phrase, ident, lieux):
 def test_nom_seul_donne_une_ville():
     from mcbuild import demande
     assert demande.comprendre("Carcassonne")["echelle"] == "ville"
+
+
+def _lits_et_trones(v):
+    """(inaccessibles, total) des lits et trônes, en marchant depuis l'extérieur."""
+    from mcbuild import marche
+    v.connect_all()
+    vus = marche.accessible(v)
+    cibles = [p for p, b in v.cells.items() if (b.name.endswith("_bed") and b.props["part"] == "foot") or b.name == "crimson_stairs"]
+    autour = [(a, c, b) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]
+    return [p for p in cibles if not any((p[0] + a, p[1] + c, p[2] + b) in vus for a, c, b in autour)], len(cibles)
+
+
+CHATEAUX = ["himeji", "matsumoto", "segovia", "chambord", "neuschwanstein", "eltz", "bran", "pena", "hohenzollern", "chenonceau", "peles"]
+
+
+@pytest.mark.parametrize("ident", CHATEAUX)
+def test_chateaux_accessibles_avec_salle_du_trone(ident):
+    from mcbuild import demande
+    v, _ = demande.generer({"type": "chateau", "reference": ident, "taille": "grand", "nom": ident,
+                            "style": "japonais" if ident in ("himeji", "matsumoto") else "medieval"})
+    assert any(b.name == "crimson_stairs" for b in v.cells.values())
+    perdus, n = _lits_et_trones(v)
+    assert perdus == [] and n > 4
+
+
+@pytest.mark.parametrize("phrase, trace, bloc", [
+    ("ville de 25 maisons avec un château, une cathédrale, une guilde et des remparts carrés", "carre", "stone_bricks"),
+    ("ville de 25 maisons avec un château, une guilde et des remparts", "naturel", "stone_bricks"),
+    ("ville de 20 maisons en Grèce avec un temple et des remparts", "naturel", "white_concrete"),
+    ("ville de 20 maisons au Maroc avec une mosquée", "naturel", "terracotta"),
+    ("village japonais de 12 maisons avec un temple", "naturel", "red_concrete"),
+    ("village viking de 12 maisons avec 2 tours", "naturel", "spruce_planks"),
+])
+def test_villes_tracees_et_accessibles(phrase, trace, bloc):
+    """Tracé selon les remparts, matériaux selon le pays, chaque lit et chaque trône atteignable à pied."""
+    from mcbuild import demande
+    v, d = demande.generer(phrase)
+    assert d["details"]["trace"] == trace and d["details"]["maisons"] >= .95 * d["maisons"]
+    assert any(bloc in b.name for b in v.cells.values())
+    assert _lits_et_trones(v)[0] == []
+
+
+def test_genre_de_chaque_monument():
+    from mcbuild import demande
+    p = {"echelle": "ville", "style": "medieval", "maisons": 8, "cathedrale": 1, "chateau": 1, "guilde": 1, "tour": 0, "nom": "x",
+         "remparts": "aucun", "ref_cathedrale": "borgund", "ref_chateau": "japonais", "style_guilde": "nordique"}
+    v, d = demande.generer(p)
+    assert sorted(m for m, _ in d["details"]["monuments"]) == ["cathedrale", "chateau", "guilde"]
+    assert ("cathedrale", "Église en bois debout de Borgund") in d["details"]["monuments"]
+    assert demande.comprendre("ville sans remparts")["remparts"] == "aucun"

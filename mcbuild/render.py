@@ -2,7 +2,11 @@
 from PIL import Image, ImageDraw
 
 COLORS = [  # (fragment du nom, couleur) — le premier qui correspond gagne
-    ("light_blue_", (90, 160, 205)), ("light_gray_", (150, 150, 145)), ("polished_tuff", (98, 104, 100)),
+    ("cherry_leaves", (229, 173, 194)), ("leaves", (58, 98, 40)), ("granite", (154, 107, 89)), ("poppy", (200, 40, 30)),
+    ("allium", (180, 130, 220)), ("azure_bluet", (225, 230, 225)), ("oxeye", (235, 235, 220)), ("crimson", (122, 40, 62)),
+    ("dandelion", (250, 215, 60)), ("cornflower", (90, 120, 220)), ("azalea", (110, 135, 50)), ("fern", (90, 140, 60)), ("short_grass", (90, 150, 55)), ("dead_bush", (125, 95, 50)),
+    ("tulip", (210, 60, 50)), ("glazed", (45, 140, 140)), ("decorated_pot", (140, 80, 65)), ("sign", (162, 130, 78)), ("smithing", (60, 60, 70)), ("enchanting", (120, 30, 40)), ("coal", (30, 30, 30)),
+    ("warped", (42, 110, 106)), ("light_blue_", (90, 160, 205)), ("light_gray_", (150, 150, 145)), ("polished_tuff", (98, 104, 100)),
     ("tuff", (104, 107, 98)), ("moss_block", (89, 110, 45)), ("moss_carpet", (89, 110, 45)), ("iron", (150, 152, 152)),
     ("mangrove", (118, 54, 49)), ("packed_mud", (142, 107, 80)),
     ("smooth_stone", (158, 158, 158)), ("dark_prismarine", (52, 92, 76)), ("prismarine", (99, 172, 158)),

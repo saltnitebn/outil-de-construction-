@@ -17,9 +17,12 @@ python -m mcbuild app        # ou double-clic sur Lancer_atelier.bat (Windows) /
 ```
 Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
 - **Que veux-tu bâtir ?** Un bâtiment, un village ou une ville (pays, empire, continent : bientôt). Pour un ensemble,
-  cases à cocher avec nombre : maisons, cathédrale, château, guilde, tours, remparts (cercle ou carrés), style général,
+  cases à cocher avec nombre : maisons, cathédrale, château, guilde, tours, remparts (naturels, en cercle ou carrés), style ou pays,
+  genre de chaque monument (style ou bâtisse validée ★),
   et « Inspiré de » une bâtisse validée (`references/gabarits.yaml`). Ou une phrase libre : « ville de 50 maisons avec
   une cathédrale, un château et des remparts en cercle », « château comme Neuschwanstein ».
+- **Villes naturelles** (`mcbuild/ville.py`) : rues sinueuses qui se ramifient ; rues droites seulement avec des remparts
+  carrés. Chaque lit et chaque salle du trône est atteignable à pied (vérifié par `mcbuild/marche.py` dans les tests).
 - **La construction pousse sous tes yeux** : le sol s'étend depuis le centre puis les bâtiments montent
   couche par couche, blocs qui tombent en place (durée réglable, « Revoir la construction »).
 - **Vue d'ensemble** : glisser pour tourner, clic droit glissé pour se déplacer, molette pour zoomer.
