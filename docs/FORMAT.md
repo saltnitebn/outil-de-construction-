@@ -22,7 +22,11 @@ etapes:                      # appliquées dans l'ordre, la dernière écrase
   - y2-4: |                  # même grille répétée de y=2 à y=4
       ...
   - use coffre_tonneaux 2 1 1 ouest   # insère un modèle (coin min), façade tournée vers sud|ouest|nord|est
+  - panneau 3 2 4 Boulangerie | Pain frais | 2 pièces   # texte d'un panneau déjà posé (4 lignes au plus)
+  - coffre 1 1 1 bread 12 apple 5     # contenu d'un coffre, tonneau ou shulker déjà posé : objet nombre ...
 ```
+
+Blocs d'autres mods : ajoute `blocs: mes_blocs.json` en tête du plan (voir [BLOCS_MODS.md](BLOCS_MODS.md)).
 
 Caractères réservés dans les grilles : `.` = air (vide la case), ` ` ou `_` = ne pas toucher.
 Une ligne plus courte que la largeur laisse le reste intact.

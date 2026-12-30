@@ -21,6 +21,11 @@ Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
   genre de chaque monument (style ou bâtisse validée ★),
   et « Inspiré de » une bâtisse validée (`references/gabarits.yaml`). Ou une phrase libre : « ville de 50 maisons avec
   une cathédrale, un château et des remparts en cercle », « château comme Neuschwanstein ».
+- **Place de marché** (`mcbuild/place.py`) : « place de marché avec 6 échoppes largeur=40 profondeur=30 ». Taille exacte,
+  emplacements vides de 5×4, au moins 7 blocs entre deux comptoirs ; leurs coordonnées sont affichées par `vite`.
+- **Tenir dans un terrain** : `largeur=` et `profondeur=` donnent la taille maximale de n'importe quel bâtiment seul.
+- **Blocs d'autres mods** : un fichier JSON suffit ([docs/BLOCS_MODS.md](docs/BLOCS_MODS.md)).
+- **Panneaux et coffres** : textes et contenus sont enregistrés dans le `.schem` et le datapack.
 - **Villes naturelles** (`mcbuild/ville.py`) : rues sinueuses qui se ramifient ; rues droites seulement avec des remparts
   carrés. Chaque lit et chaque salle du trône est atteignable à pied (vérifié par `mcbuild/marche.py` dans les tests).
 - **La construction pousse sous tes yeux** : le sol s'étend depuis le centre puis les bâtiments montent

@@ -12,7 +12,7 @@ from . import blocks as B
 from .plan import Volume
 from .styles import STYLES, slab, stairs
 
-SIZES = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}
+SIZES = {"mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}
 OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
@@ -140,7 +140,7 @@ class Gen:
 # --- archétypes ---------------------------------------------------------------
 def gen_tour(style, taille="moyen", rng=None):
     t = SIZES[taille]
-    s, et = [5, 7, 9, 11][t], [3, 4, 5, 7][t]
+    s, et = [5, 7, 9, 11, 5][t], [3, 4, 5, 7, 2][t]
     H = et * 5
     g = Gen((s + 2, H + s * 2 + 6, s + 2), style)
     x0, x1 = 1, s
@@ -173,9 +173,9 @@ def gen_tour(style, taille="moyen", rng=None):
 
 def gen_cathedrale(style, taille="grand", rng=None):
     t = SIZES[taille]
-    W = [9, 11, 13, 17][t]            # largeur de nef (impaire)
-    H = [8, 10, 12, 15][t]            # hauteur des murs
-    N = [13, 17, 21, 29][t]           # longueur de nef
+    W = [9, 11, 13, 17, 7][t]            # largeur de nef (impaire)
+    H = [8, 10, 12, 15, 7][t]            # hauteur des murs
+    N = [13, 17, 21, 29, 9][t]           # longueur de nef
     r, T, C, m = W // 2, (W + 1) // 2, W // 2, 2
     tw = 5 if W <= 11 else 7          # tours de façade
     st = g_st = STYLES[style] if isinstance(style, str) else style  # palette d'une référence
@@ -323,4 +323,4 @@ def gen_cathedrale(style, taille="grand", rng=None):
 
 # types proposés (maison, guilde, village : logis.py et ville.py)
 TYPES = {"tour": gen_tour, "cathedrale": gen_cathedrale}
-NOMS = ["maison", "guilde", "tour", "cathedrale", "chateau", "village"]
+NOMS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place", "village"]

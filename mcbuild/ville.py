@@ -30,7 +30,7 @@ def gen_chateau(style="medieval", taille="grand", rng=None, ref=None):
 
 def gen_tenshu(st, taille="grand", ref=None):
     """Château japonais (Himeji, Matsumoto) : socle de pierre en talus, donjon à toits étagés."""
-    t = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}[taille]
+    t = {"nain": -2, "mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}[taille]
     k = (ref or {}).get("haut", 1.0)
     B = 19 + 4 * t                       # socle
     n = 4 + (t >= 2)                     # étages
@@ -153,6 +153,7 @@ def _sans_air(v):
     r = Volume(v.size)
     r.cells = {p: b for p, b in v.cells.items() if b.name != "air" or p[1] < haut.get((p[0], p[2]), -1)}
     r.info = getattr(v, "info", {})
+    r.entites = dict(v.entites)
     return r
 
 
@@ -316,6 +317,8 @@ def _coller(g, v, px, pz):
     for (x, y, z), b in v.cells.items():
         if y > 0 or b.name != "air":
             g.put(b, px + x, y, pz + z)
+    for (x, y, z), e in v.entites.items():
+        g.v.entites[px + x, y, pz + z] = e
 
 
 def _placer(P, g, v, ideal, essais=500):
@@ -658,6 +661,30 @@ def _tour_guet(g, P, x, z, st, h, ref):
     P.occ |= rect(x - 5, z - 5, x + 5, z + 5)
 
 
+def planter(g, x, z, rng, st):
+    """Un arbre du pays : palmier, cyprès, sapin, cerisier, chêne."""
+    sec = st["chemin"] in ("sand", "packed_mud")
+    grec = st["mur"] == "white_concrete" and st.get("maisons") == "plat"
+    if sec:
+        h = rng.randint(6, 9)     # palmier
+        g.fill("jungle_log", x, 1, z, x, h, z)
+        for a, b in V4:
+            for k in (1, 2, 3):
+                g.put("jungle_leaves", x + a * k, h + 1 - (k == 3), z + b * k, persistent="true")
+            g.put("jungle_leaves", x + a + b, h, z + b + a, persistent="true")
+        g.put("jungle_leaves", x, h + 1, z, persistent="true")
+    elif grec and rng.random() < .6:  # cyprès
+        h = rng.randint(7, 10)
+        g.fill("spruce_log", x, 1, z, x, 2, z)
+        for y in range(2, h + 1):
+            g.pose("spruce_leaves", disque(x, z, 1 if y < h - 2 else 0), y, persistent="true")
+    elif st["mur"] in ("spruce_planks",) or rng.random() < .25:
+        chateau.sapin(g, x, 1, z, rng.randint(6, 10))
+    else:
+        es = rng.choice(["oak", "oak", "birch", "cherry" if "bamboo" in st["sol"] else "oak"])
+        g.arbre(x, 1, z, es + "_log", es + "_leaves", rng.randint(3, 6), rng.uniform(2, 3))
+
+
 def _verdure(g, P, village, rng, st, chemins):
     """Jardins, haies et arbres dans les creux ; champs et bois au dehors."""
     sec = st["chemin"] in ("sand", "packed_mud")
@@ -665,25 +692,7 @@ def _verdure(g, P, village, rng, st, chemins):
     pris = P.occ | P.rues | {q for x, z in chemins for q in disque(x, z, 3)}
     fleurs = ["poppy", "dandelion", "cornflower", "oxeye_daisy", "azure_bluet", "short_grass", "short_grass", "fern"]
 
-    def arbre(x, z):
-        if sec:
-            h = rng.randint(6, 9)     # palmier
-            g.fill("jungle_log", x, 1, z, x, h, z)
-            for a, b in V4:
-                for k in (1, 2, 3):
-                    g.put("jungle_leaves", x + a * k, h + 1 - (k == 3), z + b * k, persistent="true")
-                g.put("jungle_leaves", x + a + b, h, z + b + a, persistent="true")
-            g.put("jungle_leaves", x, h + 1, z, persistent="true")
-        elif grec and rng.random() < .6:  # cyprès
-            h = rng.randint(7, 10)
-            g.fill("spruce_log", x, 1, z, x, 2, z)
-            for y in range(2, h + 1):
-                g.pose("spruce_leaves", disque(x, z, 1 if y < h - 2 else 0), y, persistent="true")
-        elif st["mur"] in ("spruce_planks",) or rng.random() < .25:
-            chateau.sapin(g, x, 1, z, rng.randint(6, 10))
-        else:
-            es = rng.choice(["oak", "oak", "birch", "cherry" if "bamboo" in st["sol"] else "oak"])
-            g.arbre(x, 1, z, es + "_log", es + "_leaves", rng.randint(3, 6), rng.uniform(2, 3))
+    arbre = lambda x, z: planter(g, x, z, rng, st)
     n = 0
     for _ in range(int(P.D ** 2 / 34)):
         x, z = rng.randrange(4, P.D - 4), rng.randrange(4, P.D - 4)

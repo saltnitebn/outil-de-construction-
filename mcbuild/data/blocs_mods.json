@@ -1,0 +1,7 @@
+{
+  "_aide": "Blocs d'autres mods reconnus d'office. Format : docs/BLOCS_MODS.md",
+  "colonie:trade_counter": {
+    "proprietes": {"facing": ["north", "south", "east", "west"]},
+    "couleur": "#8a5a2b"
+  }
+}

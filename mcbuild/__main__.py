@@ -9,6 +9,9 @@
       paramétrique, résultat en ~1 s (sans écrire de plan bloc par bloc)
   app [--port 8765] [--sans-fenetre]
       application PC : éditeur 3D (construction animée, balade, pose/casse de blocs)
+      « place de marché avec 6 échoppes largeur=40 profondeur=30 » : taille exacte ;
+      ailleurs, largeur= et profondeur= sont un maximum à ne pas dépasser
+  --blocs fichier.json (construire, publier, vite, app, verifier) : blocs d'autres mods
   verifier            valide tous les modèles de modeles/
   liste               liste les modèles
   references [--famille F] [--region R] [--tout]
@@ -22,7 +25,7 @@ import sys
 import tempfile
 import time
 
-from . import demande, export, plan, references, render
+from . import blocks, demande, export, plan, references, render
 
 
 def _models():
@@ -47,13 +50,25 @@ def main(argv=None):
     ap_app = sub.add_parser("app")
     ap_app.add_argument("--port", type=int, default=8765)
     ap_app.add_argument("--sans-fenetre", action="store_true")
-    sub.add_parser("verifier")
+    ver = sub.add_parser("verifier")
     sub.add_parser("liste")
     rf = sub.add_parser("references")
     rf.add_argument("--famille")
     rf.add_argument("--region")
     rf.add_argument("--tout", action="store_true", help="inclure les refusées")
+    for p in (c, pub, vi, ap_app, ver):
+        p.add_argument("--blocs", action="append", default=[], help="JSON de blocs d'autres mods (docs/BLOCS_MODS.md)")
     a = ap.parse_args(argv)
+    try:
+        for f in getattr(a, "blocs", []):
+            print("blocs de mods : " + ", ".join(blocks.charger_mods(f)))
+        return _lancer(a)
+    except ValueError as e:   # demande pas comprise, terrain trop petit, plan faux : une phrase, pas une trace
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+
+
+def _lancer(a):
 
     if a.cmd == "references":
         bs = references.charger(None if a.tout else "valide", a.famille, a.region)
@@ -98,7 +113,10 @@ def vite(texte, out, face="sud", apercu=False, publier=False):
     t0 = time.perf_counter()
     v, d = demande.generer(texte)
     print(f"compris : {d['type']} · style {d['style']} · taille {d['taille']}"
-          + (f" · {d['n']} maisons" if d["type"] == "village" else "") + f" · graine {d['graine']}")
+          + (f" · {d['n']} maisons" if d["type"] in ("village", "ville") else "") + f" · graine {d['graine']}")
+    for i, e in enumerate(plan.tourner_emplacements(d["details"].get("emplacements") or [], v.size, plan._ROT[face]), 1):
+        print(f"emplacement {i} : coin x={e['x']} z={e['z']}, {e['largeur']}×{e['profondeur']}, "
+              f"comptoir au {e['face']} (milieu x={e['comptoir'][0]} z={e['comptoir'][1]})")
     if publier:
         out = os.path.join(SCHEMAS_DIR, d["nom"])
     os.makedirs(out, exist_ok=True)

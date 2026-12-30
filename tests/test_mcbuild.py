@@ -202,3 +202,129 @@ def test_genre_de_chaque_monument():
     assert sorted(m for m, _ in d["details"]["monuments"]) == ["cathedrale", "chateau", "guilde"]
     assert ("cathedrale", "Église en bois debout de Borgund") in d["details"]["monuments"]
     assert demande.comprendre("ville sans remparts")["remparts"] == "aucun"
+
+
+@pytest.mark.parametrize("phrase", ["chateau medieval petit", "chateau medieval grand", "chateau medieval immense",
+                                    "chateau comme Neuschwanstein"])
+def test_entree_des_chateaux(phrase):
+    """De l'extérieur jusqu'à la cour, au trône et au sommet de la plus haute tour, à pied."""
+    from mcbuild import demande, marche
+    v, _ = demande.generer(phrase)
+    v.connect_all()
+    X, Y, Z = v.size
+    vus = marche.accessible(v)
+    assert any(z > Z - 4 for _, _, z in vus)                      # parti de dehors, au sud
+    assert any(abs(x - X // 2) < 9 and abs(z - Z // 2) < 9 for x, _, z in vus)
+    assert _lits_et_trones(v)[0] == [] and max(y for _, y, _ in vus) > 35
+
+
+@pytest.mark.parametrize("style", ["medieval", "marocain", "japonais"])
+def test_place_de_marche(style):
+    from mcbuild import demande, marche, place
+    v, d = demande.generer(f"place du marché {style} avec 8 échoppes largeur=40 profondeur=30")
+    e = d["details"]["emplacements"]
+    assert v.size[::2] == (40, 30) and len(e) == 8
+    assert all(sorted((q["largeur"], q["profondeur"])) == [4, 5] for q in e)
+    ps = [place.Emplacement(q["x"], q["z"], q["face"]) for q in e]
+    assert all(place.ecart(a.comptoir, b.comptoir) >= 7 for a in ps for b in ps if a is not b)
+    for p in ps:   # vides, sur un sol
+        x0, z0, x1, z1 = p.boite
+        assert all(v.get(x, y, z).name == ("air" if y else v.get(x0, 0, z0).name)
+                   for x in range(x0, x1 + 1) for z in range(z0, z1 + 1) for y in range(6))
+    vus = marche.accessible(v.connect_all())
+    assert all((q["comptoir"][0], 1, q["comptoir"][1]) in vus for q in e)
+    noms = " ".join(v.counts())
+    assert all(m in noms for m in ("water", "_stairs", "_leaves", "lantern"))
+    with pytest.raises(ValueError, match="ne tiennent pas"):
+        demande.generer("place de marché avec 30 échoppes largeur=40 profondeur=30")
+
+
+@pytest.mark.parametrize("phrase, L, P", [
+    ("maison medieval", 12, 14), ("maison grec", 16, 10), ("guilde", 35, 26), ("tour", 8, 8), ("cathedrale gothique", 24, 40),
+    ("chateau medieval", 50, 60), ("chateau medieval", 34, 40), ("chateau japonais", 30, 30), ("temple japonais", 30, 40), ("mosquee marocain", 40, 45)])
+def test_tient_dans_le_terrain(phrase, L, P):
+    from mcbuild import demande, marche
+    v, d = demande.generer(f"{phrase} largeur={L} profondeur={P}")
+    assert v.size[0] <= L and v.size[2] <= P and d["taille"] in d["nom"]
+    assert _lits_et_trones(v)[0] == [] and len(marche.accessible(v)) > 20
+    with pytest.raises(ValueError, match="Le plus petit fait"):
+        demande.generer(f"{phrase} largeur=7 profondeur=7" if phrase != "tour" else "tour largeur=6")
+
+
+@pytest.mark.parametrize("phrase", ["un pont", "échoppe de marché", "style gothique", "maison largueur=8", "type=pont", "maison taille=geante", "tour largeur=abc"])
+def test_phrase_pas_comprise(phrase, capsys):
+    from mcbuild import demande
+    from mcbuild.__main__ import main
+    with pytest.raises(ValueError):
+        demande.comprendre(phrase)
+    assert main(["vite", phrase]) == 2 and "Erreur" in capsys.readouterr().err
+    assert demande.comprendre("place du marché")["type"] == "place"
+
+
+def _lire_schem(chemin):
+    nbtlib = pytest.importorskip("nbtlib")
+    f = nbtlib.load(chemin)
+    return f["Schematic"] if "Schematic" in f else f
+
+
+def test_blocs_de_mods(tmp_path):
+    from mcbuild import app, render
+    (tmp_path / "b.json").write_text('{"essai:etal/rouge": {"proprietes": {"facing": ["north", "south", "east", "west"], "lit": ["false", "true"]}, '
+                                     '"couleur": "#ff0000", "boite": [0, 0, 0, 1, 1, 0.5]}, "essai:nu": null}')
+    (tmp_path / "p.yaml").write_text("""nom: essai
+blocs: b.json
+taille: [3, 1, 1]
+palette: {T: "colonie:trade_counter[facing=north]", E: "essai:etal/rouge[facing=east,lit=true]", N: "essai:nu"}
+etapes: [set T 0 0 0, set E 1 0 0, set N 2 0 0]
+""")
+    v = plan.load(str(tmp_path / "p.yaml"))
+    r = v.rotated(1).connect_all(); r.meta = v.meta
+    export.schem(r, str(tmp_path / "e.schem"))
+    s = _lire_schem(str(tmp_path / "e.schem"))
+    assert set(s["Palette"]) == {"minecraft:air", "colonie:trade_counter[facing=east]", "essai:etal/rouge[facing=south,lit=true]", "essai:nu"}
+    assert sorted(s["Metadata"]["RequiredMods"]) == ["colonie", "essai"]
+    render.render(v, str(tmp_path / "e.png"))
+    assert render.color("essai:etal/rouge") == (255, 0, 0) and render.shape(v.get(1, 0, 0)) == (.5, 0, 0, 1, 1, 1)
+    assert app.depuis_json(app.vers_json(v)).cells == v.cells
+    with pytest.raises(ValueError, match="bloc de mod inconnu"):
+        B.parse("autre:truc")
+
+
+def test_panneaux_et_coffres(tmp_path):
+    import json
+    from mcbuild import app, demande
+    (tmp_path / "p.yaml").write_text("""nom: essai
+taille: [3, 2, 2]
+palette: {S: "oak_wall_sign[facing=south]", C: chest, P: oak_planks}
+etapes: [set P 0 0 0, set S 0 0 1, set C 2 1 0, "panneau 0 0 1 L'écu d'or | \\"Pain\\"", coffre 2 1 0 bread 12 iron_sword 1]
+""")
+    v = plan.load(str(tmp_path / "p.yaml"))
+    r = app.depuis_json(app.vers_json(v)).rotated(1); r.meta = v.meta   # aller-retour par l'atelier, puis rotation
+    export.schem(r, str(tmp_path / "e.schem"))
+    be = {str(b["Id"]): b for b in _lire_schem(str(tmp_path / "e.schem"))["BlockEntities"]}
+    assert [int(i) for i in be["minecraft:sign"]["Pos"]] == [0, 0, 0] and [int(i) for i in be["minecraft:chest"]["Pos"]] == [1, 1, 2]
+    assert [json.loads(m) for m in be["minecraft:sign"]["front_text"]["messages"]] == ["L'écu d'or", '"Pain"', "", ""]
+    assert [(int(i["Slot"]), str(i["id"]), int(i["count"])) for i in be["minecraft:chest"]["Items"]] == [(0, "minecraft:bread", 12), (1, "minecraft:iron_sword", 1)]
+    del r.cells[1, 1, 2]                       # coffre cassé : son contenu ne sort plus
+    export.schem(r, str(tmp_path / "e.schem"))
+    assert len(_lire_schem(str(tmp_path / "e.schem"))["BlockEntities"]) == 1
+    for phrase, mini in (("guilde", 6 + 5), ("village de 8 maisons avec une guilde", 12)):
+        v, _ = demande.generer(phrase)
+        export.schem(v, str(tmp_path / "g.schem"))
+        s = _lire_schem(str(tmp_path / "g.schem"))
+        conteneurs = [p for p, b in v.cells.items() if b.name in ("chest", "barrel") or b.name.endswith("_sign")]
+        assert len(s["BlockEntities"]) == len(conteneurs) >= mini
+        assert {tuple(int(i) for i in b["Pos"]) for b in s["BlockEntities"]} == set(conteneurs)
+        assert any("Rang" in str(b.get("front_text")) for b in s["BlockEntities"])
+
+
+def test_structure_du_datapack(tmp_path):
+    """Le .nbt vanilla relu rend chaque bloc à sa place, avec le contenu des coffres."""
+    from mcbuild import demande
+    v, _ = demande.generer("maison medieval moyen")
+    export.structure(v, str(tmp_path / "m.nbt"))
+    f = nbtlib.load(str(tmp_path / "m.nbt"))
+    pal = [str(p["Name"]) for p in f["palette"]]
+    assert {tuple(map(int, b["pos"])): pal[int(b["state"])] for b in f["blocks"]} == {p: b.id for p, b in v.cells.items()}
+    pleins = [b for b in f["blocks"] if "nbt" in b]
+    assert pleins and all(str(b["nbt"]["id"]) in ("minecraft:chest", "minecraft:barrel") and len(b["nbt"]["Items"]) for b in pleins)

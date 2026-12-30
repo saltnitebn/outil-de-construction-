@@ -29,7 +29,11 @@
       <div class="grille2">
         <div><label for="type">Bâtiment</label><select id="type"></select></div>
         <div><label for="taille">Taille</label><select id="taille"></select></div>
+        <div><label for="largeur" id="l-largeur">Largeur max</label><input id="largeur" type="number" min="7" max="200" placeholder="libre"></div>
+        <div><label for="profondeur" id="l-profondeur">Profondeur max</label><input id="profondeur" type="number" min="7" max="200" placeholder="libre"></div>
+        <div id="b-emplacements" hidden><label for="emplacements">Échoppes (5×4)</label><input id="emplacements" type="number" min="1" max="200" value="6"></div>
       </div>
+      <p class="aide" id="note-terrain">En blocs, pour tenir dans ton terrain. Laisse vide si tu as la place.</p>
     </div>
 
     <div id="f-ensemble">

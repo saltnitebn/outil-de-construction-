@@ -125,12 +125,19 @@ def parti(ref):
     return "palais" if i in PALAIS else "perche" if i in PERCHES else "forteresse"
 
 
+def dims(p, t):
+    """Largeur et profondeur d'un parti, sans le construire."""
+    if p == "palais":
+        return (41 + 6 * t | 1) + 16, 67 + 2 * t
+    return (59 + 4 * t, 61 + 4 * t) if p == "perche" else (45 + 6 * t, 51 + 6 * t)
+
+
 def gen(st, taille, rng, ref):
     st = dict(st)
     pierre = {"smooth_sandstone": "sandstone", "calcite": "polished_diorite", "smooth_quartz": "quartz", "stone_bricks": "stone_brick",
               "white_terracotta": "stone_brick", "terracotta": "mud_brick", "white_concrete": "quartz"}
     st.setdefault("pierre", pierre.get(st["mur"], "stone_brick"))
-    t = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
+    t = {"nain": -2, "mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
     p = (ref or {}).get("parti") or parti(ref)
     return {"palais": palais, "perche": perche, "forteresse": forteresse}[p](st, t, rng, ref or {})
 

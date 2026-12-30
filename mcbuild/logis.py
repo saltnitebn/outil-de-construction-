@@ -1,6 +1,7 @@
 """Maisons, guilde et lieux de culte des villes : volumes variés, intérieurs meublés, façade au sud."""
 import random
 
+from . import entites
 from .formes import Bat, V4, bord, dilate, disque, octo, rect, ronge
 from .styles import STYLES, slab, stairs
 
@@ -248,7 +249,14 @@ def _cubes(st, w, l, et, rng, boutique):
     return g.v
 
 
-def guilde(style, rng=None, taille="moyen"):
+QUETES = [("Rang F", "Cueillir des", "herbes au bois", "5 pièces"), ("Rang F", "Retrouver le", "chat du meunier", "3 pièces"),
+          ("Rang E", "Chasser les", "loups du pont", "15 pièces"), ("Rang E", "Escorter un", "marchand", "20 pièces"),
+          ("Rang D", "Nettoyer la", "vieille mine", "60 pièces"), ("Rang C", "Bandits sur", "la route nord", "120 pièces"),
+          ("Rang B", "Fantôme du", "donjon", "300 pièces"), ("Rang A", "Dragon des", "cendres", "1000 pièces"),
+          ("Rang F", "Livrer du pain", "au phare", "4 pièces"), ("Rang D", "Carte du", "marais perdu", "80 pièces")]
+
+
+def guilde(style, rng=None, taille="moyen", cour=True):
     """Vraie guilde d'aventuriers : accueil et comptoir d'inscription, tableau des quêtes, taverne, cuisine,
     armurerie ; à l'étage bureau du maître, archives, dortoir ; cour d'entraînement derrière."""
     rng = rng or random.Random(0)
@@ -307,9 +315,11 @@ def guilde(style, rng=None, taille="moyen"):
     # tableau des quêtes : panneaux par rang
     bx = cx - 6
     g.fill("spruce_planks", bx, 1, zc + 1, bx, 4, zc + 5); g.fill("stripped_spruce_log", bx, 1, zc + 1, bx, 4, zc + 1); g.fill("stripped_spruce_log", bx, 1, zc + 5, bx, 4, zc + 5)
+    quetes = rng.sample(QUETES, 6)
     for z in range(zc + 2, zc + 5):
         for y in (2, 3):
             g.put("oak_wall_sign", bx + 1, y, z, facing="east")
+            g.v.entites[bx + 1, y, z] = entites.panneau(*quetes.pop())
     # taverne (est) : tables, bar, cuisine
     banc = stairs(st["banc"])
     for x in (24, 28):
@@ -355,6 +365,8 @@ def guilde(style, rng=None, taille="moyen"):
     for x in (10, 18, 27):
         g.hang(x, H1 - 1, z0 + 11, 1); g.hang(x, H2 - 1, z0 + 5, 1); g.hang(x, H2 - 1, z0 + 14, 1)
         g.hang(x, H1 - 1, z0 + 4, 1)
+    if not cour:
+        return g.v
     # cour d'entraînement
     g.vide({(12, z0)}, 1, 3); g.door(12, 1, z0); g.put("mur", 12, 3, z0)
     K = rect(4, 2, 32, z0 - 1)
@@ -370,7 +382,7 @@ def guilde(style, rng=None, taille="moyen"):
 def temple_grec(style, rng=None, taille="grand"):
     """Temple dorique périptère : crépis à trois degrés, péristyle, frontons, cella avec statue."""
     st = _style(style)
-    n = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
+    n = {"mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
     W, L, H = 17 + 4 * n, 29 + 8 * n, 9 + n
     g = Bat((W + 10, H + W // 2 + 12, L + 12), st)
     x0, z0 = 5, 5
@@ -421,7 +433,7 @@ def temple_grec(style, rng=None, taille="grand"):
 def mosquee(style, rng=None, taille="grand"):
     """Mosquée du Maghreb : salle de prière à arcs, cour à ablutions, toits verts, minaret carré à lanternon."""
     st = _style(style)
-    n = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
+    n = {"mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 2)
     W, L = 25 + 6 * n, 33 + 6 * n
     H = 8
     hm = 26 + 5 * n
@@ -513,7 +525,7 @@ def mosquee(style, rng=None, taille="grand"):
 def temple_japonais(style, rng=None, taille="grand", or_=False):
     """Hondō sur pilotis, galerie, shōji, toits irimoya débordants, torii. or_ : pavillon doré à trois niveaux sur l'étang."""
     st = _style(style)
-    n = {"petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 1)
+    n = {"mini": -1, "petit": 0, "moyen": 1, "grand": 2, "immense": 3}.get(taille, 1)
     W, L = (15, 13) if or_ else (17 + 4 * n, 13 + 2 * n)
     niveaux = 3 if or_ else 1 + (n >= 2)
     X, Z = W + 16, L + 28

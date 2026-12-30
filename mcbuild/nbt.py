@@ -10,6 +10,11 @@ class ByteArray(bytes): tag = 7
 class IntArray(list): tag = 11
 
 
+class Brut(bytes):
+    """Liste déjà encodée (type des éléments, longueur, contenu) : pour les très longues listes."""
+    tag = 9
+
+
 class List(list):
     tag = 9
 
@@ -41,6 +46,8 @@ def _payload(v, t):
     if t == 8: return _str(v)
     if t == 11: return struct.pack(">i", len(v)) + struct.pack(f">{len(v)}i", *v)
     if t == 9:
+        if isinstance(v, Brut):
+            return bytes(v)
         it = v.item_tag if v else 0
         return struct.pack(">bi", it, len(v)) + b"".join(_payload(x, it) for x in v)
     if t == 10:
@@ -49,7 +56,12 @@ def _payload(v, t):
     raise TypeError(t)
 
 
+def champ(nom, v):
+    """Un champ nommé, encodé : type, nom, valeur."""
+    return struct.pack(">b", _tag(v)) + _str(nom) + _payload(v, _tag(v))
+
+
 def write(path, root, name=""):
     data = b"\x0a" + _str(name) + _payload(root, 10)
-    with gzip.open(path, "wb") as f:
+    with gzip.open(path, "wb", compresslevel=6) as f:
         f.write(data)
