@@ -17,7 +17,7 @@ import random
 import re
 import unicodedata
 
-from . import batisses, blocks, bourg, chateau, entites, gen, logis, place, pyramide, references, ville
+from . import batisses, blocks, bourg, chateau, entites, gen, logis, maisons, place, pyramide, references, ville
 from .plan import Volume
 from .styles import ALIAS, STYLES
 
@@ -35,7 +35,7 @@ TYPE_MOTS = {
     "guilde": "guilde", "taverne": "guilde", "auberge": "guilde", "mairie": "mairie",
     "tour": "tour", "donjon": "tour", "phare": "tour", "beffroi": "tour", "minaret": "tour",
     "maison": "maison", "chaumiere": "maison", "cabane": "maison", "chalet": "maison",
-    "manoir": "maison", "ferme": "maison",
+    "manoir": "maison", "ferme": "maison", "longere": "maison", "grange": "maison",
     "place": "place", "marche": "place", "agora": "place", "forum": "place",
     "pyramide": "pyramide", "kheops": "pyramide", "gizeh": "pyramide", "kukulkan": "pyramide", "chichen": "pyramide", "castillo": "pyramide",
     "pays": "pays", "royaume": "pays", "empire": "empire", "continent": "continent",
@@ -110,6 +110,7 @@ def comprendre(texte):
             largeur, profondeur = int(a), int(b)
     t_libre = re.sub(r"\d+ ?[x×] ?\d+", " ", t_libre)
     t_libre = re.sub(r"hotels? de ville", "mairie", t_libre)
+    t_libre = re.sub(r"maison de (ville|bourg)", "maison etroite", t_libre)
     t_libre = re.sub(r"(tres|toute) petite?s?\b", "mini", t_libre)
     if forced.get("taille", "").replace("-", "_") in ("tres_petit", "tres_petite"):
         forced["taille"] = "mini"
@@ -176,6 +177,8 @@ def comprendre(texte):
                 raise ValueError("La guilde des marchands n'existe qu'en « très petite » (13×13).")
             prog["taille"] = taille = "mini"
         prog["reference"] = v if taille == "mini" else None
+    elif typ == "maison" and STYLES[style].get("maisons") != "plat":
+        prog["reference"] = maisons.cherche(t_libre)
     elif typ == "mairie":
         prog["reference"], prog["taille"] = None, "petit"
         taille = "petit"
@@ -224,7 +227,7 @@ def comprendre(texte):
     elif typ == "pyramide":
         nom = _slug(f"pyramide_{prog['reference']}_{taille}")
     else:
-        nom = _slug(f"{typ}_{'marchands_' if prog['reference'] == 'marchands' else ''}{(ref or {}).get('id') or style}_{taille}")
+        nom = _slug(f"{typ}_{prog['reference'] + '_' if typ == 'maison' and prog['reference'] else ''}{'marchands_' if prog['reference'] == 'marchands' else ''}{(ref or {}).get('id') or style}" + ("" if typ == "maison" and prog["reference"] else f"_{taille}"))
     prog["nom"] = nom
     return prog
 
@@ -309,6 +312,9 @@ def _batir(d, rng):
         return _terrain(bourg.gen("marchands" if d.get("reference") == "marchands" else "aventuriers", d["style"], rng)), None
     if typ == "guilde":
         return logis.guilde(d["style"], rng, d["taille"], d.get("cour", True)), None
+    if typ == "maison" and d.get("reference") in maisons.MODELES and STYLES[d["style"]].get("maisons") != "plat":
+        nom = maisons.MODELES[d["reference"]][2]
+        return _terrain(maisons.gen(d["reference"], d["style"], rng)), {"id": d["reference"], "nom": nom}
     if typ == "maison":
         w, l, et = d.get("murs") or {"mini": (7, 7, 1), "petit": (7, 7, 1), "moyen": (9, 9, 2), "grand": (11, 11, 2),
                                      "immense": (13, 13, 3)}[d["taille"]]
@@ -351,6 +357,8 @@ def _variantes(d, L, P):
     if ref and ref["id"] in batisses.DEDIEES or typ == "cathedrale" and d["style"] == "nordique" and not ref:
         return [{}]
     tailles = TAILLES[TAILLES.index(d["taille"]):] if d["taille"] in TAILLES else TAILLES
+    if typ == "maison" and d.get("reference") in maisons.MODELES:
+        return [{}]
     if typ == "maison":
         m = {"immense": 13, "grand": 11, "moyen": 9}.get(d["taille"], 7)
         dims = [(w, l) for w in range(m, 6, -2) for l in range(m, 6, -2)]

@@ -733,7 +733,7 @@ function remplirRefs() {
   const t = echelle === 'batiment' ? $('type').value : 'ville';
   const liste = REFS[t] || [];
   const avant = $('ref').value;
-  $('ref').replaceChildren(...(t === 'pyramide' || t === 'guilde' ? [] : [new Option(liste.length ? 'au hasard (bâtisses validées)' : '—', '')]),
+  $('ref').replaceChildren(...(t === 'pyramide' || t === 'guilde' ? [] : [new Option(liste.length ? (t === 'maison' ? 'maison à colombages simple' : 'au hasard (bâtisses validées)') : '—', '')]),
     ...liste.map((r) => new Option(`${r.dediee ? '★ ' : ''}${r.nom} (${r.lieu})`, r.id)));
   $('ref').disabled = !liste.length;
   if (liste.some((r) => r.id === avant)) $('ref').value = avant;
@@ -812,6 +812,7 @@ function decrireSeul(c) {
   const mons = (det.monuments || []).map(([t, r]) => (NOMS_TYPES[t] || t) + (r ? ` (inspiré de ${r})` : '')).join(', ');
   if (c.taille === 'unique') return `${c.inspire}, reconstruit pour lui-même`;
   if (c.type === 'place') return `Place de marché ${c.style} de ${c.taille} · ${(det.emplacements || []).length} emplacements d'échoppes`;
+  if (c.type === 'maison' && c.inspire) return `${c.inspire} ${c.style}`;
   if (c.type === 'mairie') return `Mairie ${c.style}`;
   if (c.type === 'guilde' && c.taille === 'mini') return `Très petite guilde des ${c.reference === 'marchands' ? 'marchands' : 'aventuriers'} ${c.style}`;
   if (c.type === 'pyramide') return `Pyramide ${c.reference === 'maya' ? 'maya' : 'égyptienne'}, taille ${c.taille}, d'après « ${c.inspire} »`;
