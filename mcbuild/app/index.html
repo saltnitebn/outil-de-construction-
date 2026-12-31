@@ -19,6 +19,7 @@
     <div id="echelles" class="choix" role="radiogroup" aria-label="Échelle">
       <button data-e="batiment">Un bâtiment</button>
       <button data-e="village">Village</button>
+      <button data-e="bourg">Bourg</button>
       <button data-e="ville" class="actif">Ville</button>
       <button data-e="pays" disabled title="Bientôt">Pays</button>
       <button data-e="empire" disabled title="Bientôt">Empire</button>
@@ -43,14 +44,14 @@
       <select id="g-cathedrale" class="genre" aria-label="Genre du lieu de culte" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-chateau"> Château</label><input id="n-chateau" type="number" min="1" max="3" value="1" aria-label="Nombre de châteaux"></div>
       <select id="g-chateau" class="genre" aria-label="Genre du château" hidden></select>
-      <div class="ligne-case"><label><input type="checkbox" id="c-guilde"> Guilde</label><input id="n-guilde" type="number" min="1" max="5" value="1" aria-label="Nombre de guildes"></div>
+      <div class="ligne-case" id="b-guilde"><label><input type="checkbox" id="c-guilde"> Guilde</label><input id="n-guilde" type="number" min="1" max="5" value="1" aria-label="Nombre de guildes"></div>
       <select id="g-guilde" class="genre" aria-label="Genre de la guilde" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-pyramide"> Pyramide</label><input id="n-pyramide" type="number" min="1" max="3" value="1" aria-label="Nombre de pyramides"></div>
       <select id="g-pyramide" class="genre" aria-label="Genre de la pyramide" hidden></select>
       <div class="ligne-case"><label><input type="checkbox" id="c-tour"> Tours</label><input id="n-tour" type="number" min="1" max="10" value="2" aria-label="Nombre de tours"></div>
-      <div class="ligne-case"><label><input type="checkbox" id="c-mairie" checked> Mairie</label></div>
-      <div class="ligne-case"><label><input type="checkbox" id="c-petites" checked> Petites guildes (aventuriers, marchands)</label></div>
-      <p class="aide">Mairie et petites guildes : posées près de la place dès qu'il y a plus de 15 lits.</p>
+      <div class="ligne-case" id="b-mairie"><label><input type="checkbox" id="c-mairie" checked> Mairie</label></div>
+      <div class="ligne-case" id="b-petites"><label><input type="checkbox" id="c-petites" checked> Petites guildes (aventuriers, marchands)</label></div>
+      <p class="aide" id="note-services">La mairie et les deux petites guildes sont posées près de la place centrale.</p>
       <div class="ligne-case"><label><input type="checkbox" id="c-remparts" checked> Remparts</label>
         <select id="forme" aria-label="Forme des remparts"><option value="naturel">naturels</option><option value="cercle">en cercle</option><option value="carre">carrés</option></select></div>
       <p class="aide">Remparts naturels ou en cercle : les rues se ramifient. Remparts carrés : rues droites.</p>

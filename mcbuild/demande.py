@@ -2,6 +2,7 @@
 
   « une cathédrale baroque »                         -> bâtiment seul : cathédrale baroque
   « village de 15 maisons nordique »                  -> village, 15 maisons
+  « bourg de 25 maisons »                             -> entre village et ville : mairie et deux guildes sur la place
   « ville de 50 maisons avec une cathédrale, un château
     et des remparts en cercle »                       -> ville + monuments + enceinte ronde
   « château comme Neuschwanstein »                    -> château inspiré de la référence validée
@@ -21,17 +22,19 @@ from . import batisses, blocks, bourg, chateau, entites, gen, logis, maisons, pl
 from .plan import Volume
 from .styles import ALIAS, STYLES
 
-ECHELLES = ["batiment", "village", "ville", "pays", "empire", "continent"]
+ECHELLES = ["batiment", "village", "bourg", "ville", "pays", "empire", "continent"]
 BATIMENTS = ["maison", "guilde", "tour", "cathedrale", "chateau", "place", "pyramide", "mairie"]
 MONUMENTS = ["cathedrale", "chateau", "guilde", "pyramide", "tour"]
-PLACE = ["mairie", "aventuriers", "marchands"]   # posés d'office dès qu'il y a plus de 15 lits
+PLACE = ["mairie", "aventuriers", "marchands"]   # près de la place des bourgs et des villes, jamais dans un village
+
+PAS_AU_VILLAGE = "Pas de guilde ni de mairie dans un village. Demande un bourg ou une ville : la mairie et les deux guildes y sont posées près de la place."
 
 TYPE_MOTS = {
     "cathedrale": "cathedrale", "basilique": "cathedrale", "eglise": "cathedrale",
     "chapelle": "cathedrale", "abbaye": "cathedrale", "temple": "cathedrale", "mosquee": "cathedrale",
     "chateau": "chateau", "forteresse": "chateau", "palais": "chateau", "citadelle": "chateau",
     "village": "village", "hameau": "village",
-    "ville": "ville", "cite": "ville", "bourg": "ville", "capitale": "ville",
+    "ville": "ville", "cite": "ville", "bourg": "bourg", "bourgade": "bourg", "capitale": "ville",
     "guilde": "guilde", "taverne": "guilde", "auberge": "guilde", "mairie": "mairie",
     "tour": "tour", "donjon": "tour", "phare": "tour", "beffroi": "tour", "minaret": "tour",
     "maison": "maison", "chaumiere": "maison", "cabane": "maison", "chalet": "maison",
@@ -92,7 +95,7 @@ def _pas_compris(texte, mots):
         if proche:
             return ValueError(f"Je n'ai pas compris « {texte.strip()} ». Tu voulais dire « {proche[0]} » ?")
     return ValueError(f"Je n'ai pas compris quoi bâtir dans « {texte.strip()} ». Je sais faire : maison, mairie, guilde, tour, cathédrale "
-                      "(église, temple, mosquée), château, pyramide, place de marché, village, ville, ou une bâtisse validée par son nom "
+                      "(église, temple, mosquée), château, pyramide, place de marché, village, bourg, ville, ou une bâtisse validée par son nom "
                       "(« Neuschwanstein », « Carcassonne »).")
 
 
@@ -130,7 +133,7 @@ def comprendre(texte):
     echelle = forced.get("echelle") or next((e for e in reversed(ECHELLES[1:]) if e in types), "batiment")
     typ = forced.get("type") or (echelle if echelle != "batiment" else (types[0] if types else "maison"))
     ref = references.cherche_nom(texte)
-    for k, connus in (("type", BATIMENTS + ["village", "ville"]), ("echelle", ECHELLES), ("taille", TAILLES)):
+    for k, connus in (("type", BATIMENTS + ["village", "bourg", "ville"]), ("echelle", ECHELLES), ("taille", TAILLES)):
         if k in forced and forced[k] not in connus:
             raise ValueError(f"{k}={forced[k]} inconnu (connus : {', '.join(connus)})")
     if forced.get("type") in ECHELLES:
@@ -163,7 +166,7 @@ def comprendre(texte):
                     break
     if n is None:
         nums = [int(m) for m in mots if m.isdigit()]
-        n = nums[0] if nums else (12 if typ == "village" else 40)
+        n = nums[0] if nums else {"village": 12, "bourg": 25}.get(typ, 80 if "capitale" in t_libre else 40)
     prog = dict(echelle=echelle, type=typ, style=style, taille=taille, n=max(1, min(int(n), 300)),
                 maisons=max(1, min(int(n), 300)), reference=(ref or {}).get("id"))
     if largeur or profondeur:
@@ -193,16 +196,14 @@ def comprendre(texte):
                 k = _compte(mots, i)
         prog["emplacements"] = k
         prog["n"] = k or 0
-    if echelle in ("village", "ville", "pays", "empire", "continent"):
+    if echelle in ("village", "bourg", "ville", "pays", "empire", "continent"):
         for m in MONUMENTS:
             prog[m] = 0
-        prog["avec"] = []    # petits bâtiments demandés par leur nom ; les autres viennent avec les habitants
         for i, ty in trouves:
-            if ty == "mairie":
-                prog["avec"].append("mairie")
-            elif ty == "guilde" and (set(mots[max(0, i - 1):i + 1]) & {"mini"} or any(m.startswith("marchand") for m in mots[i + 1:i + 3])):
-                prog["avec"].append("marchands" if any(m.startswith("marchand") for m in mots[i + 1:i + 3]) else "aventuriers")
-            elif ty in MONUMENTS:
+            if echelle == "village" and ty in ("mairie", "guilde"):
+                raise ValueError(PAS_AU_VILLAGE)
+            petite = ty == "guilde" and (set(mots[max(0, i - 1):i + 1]) & {"mini"} or any(m.startswith("marchand") for m in mots[i + 1:i + 3]))
+            if ty in MONUMENTS and not petite:   # les petites guildes et la mairie viennent d'office
                 prog[ty] += _compte(mots, i)
         prog["sans"] = [b for b, ty in zip(PLACE, ("mairie", "guilde", "guilde")) if ty in refuses]
         if ref and ref["type"] in ("chateau", "cathedrale"):
@@ -213,12 +214,12 @@ def comprendre(texte):
                 "carre" if re.search(r"carre|rectang", t_libre) else \
                 "cercle" if re.search(r"cercle|rond|circul", t_libre) else "naturel"
         else:
-            prog["remparts"] = None  # défaut : ville = naturel, village = aucun
+            prog["remparts"] = None  # défaut : bourg et ville = naturel, village = aucun
     graine = int(forced["graine"]) if forced.get("graine", "").isdigit() else sum(map(ord, t))
     prog["graine"] = graine
     if forced.get("nom"):
         nom = forced["nom"]
-    elif echelle in ("village", "ville"):
+    elif echelle in ("village", "bourg", "ville"):
         nom = _slug(f"{echelle}_{style}_{prog['maisons']}")
     elif typ == "pyramide":
         nom = _slug(f"pyramide_{prog['reference']}_{taille}")
@@ -237,11 +238,13 @@ def generer(demande):
     rng = random.Random(d["graine"])
     ech = d.get("echelle", "batiment")
     if ech in ("pays", "empire", "continent"):
-        raise ValueError(f"« {ech} » arrive bientôt : pour l'instant, choisis un village ou une ville.")
+        raise ValueError(f"« {ech} » arrive bientôt : pour l'instant, choisis un village, un bourg ou une ville.")
     info = {}
-    if ech in ("village", "ville"):
+    if ech in ("village", "bourg", "ville"):
+        if ech == "village" and d.get("guilde"):
+            raise ValueError(PAS_AU_VILLAGE)
         if d.get("largeur") or d.get("profondeur"):
-            raise ValueError("largeur= et profondeur= valent pour un bâtiment ou une place, pas encore pour un village ou une ville")
+            raise ValueError("largeur= et profondeur= valent pour un bâtiment ou une place, pas encore pour un village, un bourg ou une ville")
         v = ville.gen_ville(d, rng)
         info = v.info
         quoi = f"{ech} {d['style']}"

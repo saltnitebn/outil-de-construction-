@@ -712,7 +712,7 @@ new ResizeObserver(redimensionner).observe(canvas.parentElement);
 
 // ---------------------------------------------------------------- panneau
 // --- « Que veux-tu bâtir ? » : le programme est la seule source de vérité
-let avec = [], echelle = 'ville', REFS = {}, graine = 0;
+let echelle = 'ville', REFS = {}, graine = 0;
 const NOMS_TYPES = { maison: 'Maison', mairie: 'Mairie', guilde: 'Guilde', tour: 'Tour', cathedrale: 'Cathédrale ou temple', chateau: 'Château', pyramide: 'Pyramide', place: 'Place de marché' };
 const GENRES = ['cathedrale', 'chateau', 'guilde', 'pyramide']; // éléments dont on choisit le genre
 const NOMS_STYLES = { medieval: 'médiéval', nordique: 'nordique, viking', desert: 'désert, Égypte', grec: 'grec', marocain: 'marocain' };
@@ -725,8 +725,13 @@ function choisirEchelle(e) {
   for (const b of document.querySelectorAll('#echelles button')) b.classList.toggle('actif', b.dataset.e === e);
   $('f-batiment').hidden = e !== 'batiment';
   $('f-ensemble').hidden = e === 'batiment';
-  if (e === 'village' && +$('n-maisons').value === 40) { $('n-maisons').value = 12; $('c-remparts').checked = false; }
-  if (e === 'ville' && +$('n-maisons').value === 12) { $('n-maisons').value = 40; $('c-remparts').checked = true; }
+  const n = { village: 12, bourg: 25, ville: 40 };   // le nombre d'office suit l'échelle, un nombre choisi reste
+  if (n[e] && Object.values(n).includes(+$('n-maisons').value)) {
+    $('n-maisons').value = n[e]; $('c-remparts').checked = e !== 'village'; $('c-remparts').dispatchEvent(new Event('change'));
+  }
+  for (const id of ['b-guilde', 'b-mairie', 'b-petites']) $(id).hidden = e === 'village';   // jamais dans un village
+  if (e === 'village') { $('c-guilde').checked = false; $('c-guilde').dispatchEvent(new Event('change')); }
+  $('note-services').textContent = e === 'village' ? 'Pas de mairie ni de guilde dans un village : choisis un bourg ou une ville.' : 'La mairie et les deux petites guildes sont posées près de la place centrale.';
   remplirRefs();
 }
 function remplirRefs() {
@@ -772,7 +777,8 @@ function programme() {
     p.maisons = Math.max(1, +$('n-maisons').value || 1); p.n = p.maisons;
     for (const m of MONUMENTS) p[m] = $('c-' + m).checked ? Math.max(1, +$('n-' + m).value || 1) : 0;
     p.ref_cathedrale = $('g-cathedrale').value; p.ref_chateau = $('g-chateau').value; p.style_guilde = $('g-guilde').value; p.ref_pyramide = $('g-pyramide').value;
-    p.sans = [...($('c-mairie').checked ? [] : ['mairie']), ...($('c-petites').checked ? [] : ['aventuriers', 'marchands'])]; p.avec = avec.filter((b) => !p.sans.includes(b));
+    if (echelle === 'village') p.guilde = 0;
+    p.sans = [...($('c-mairie').checked ? [] : ['mairie']), ...($('c-petites').checked ? [] : ['aventuriers', 'marchands'])];
     p.remparts = $('c-remparts').checked ? $('forme').value : 'aucun';
     p.reference = $('ref').value || null;
     p.nom = `${echelle}_${p.style}_${p.maisons}`;
@@ -788,8 +794,8 @@ function remplirDepuis(p) { // la phrase comprise remplit le formulaire
     $('n-maisons').value = p.maisons;
     for (const m of MONUMENTS) { $('c-' + m).checked = p[m] > 0; if (p[m]) $('n-' + m).value = p[m]; $('c-' + m).dispatchEvent(new Event('change')); }
     $('g-cathedrale').value = p.ref_cathedrale || ''; $('g-chateau').value = p.ref_chateau || ''; $('g-guilde').value = p.style_guilde || ''; $('g-pyramide').value = p.ref_pyramide || 'egyptienne';
-    avec = p.avec || []; $('c-mairie').checked = !(p.sans || []).includes('mairie'); $('c-petites').checked = !(p.sans || []).includes('marchands');
-    const r = p.remparts || (p.echelle === 'ville' ? 'naturel' : 'aucun');
+    $('c-mairie').checked = !(p.sans || []).includes('mairie'); $('c-petites').checked = !(p.sans || []).includes('marchands');
+    const r = p.remparts || (p.echelle === 'village' ? 'aucun' : 'naturel');
     $('c-remparts').checked = r !== 'aucun'; if (r !== 'aucun') $('forme').value = r;
     $('c-remparts').dispatchEvent(new Event('change'));
   }

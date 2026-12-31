@@ -72,4 +72,4 @@ body.balade #aide-orbite { display: none; }
 .ligne-case input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .ligne-case input[type=number], .ligne-case select { width: 96px; }
 .genre { margin: 6px 0 0 24px; width: calc(100% - 24px); }
-.genre[hidden] { display: none; }
+[hidden] { display: none !important; }

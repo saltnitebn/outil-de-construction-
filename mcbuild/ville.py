@@ -3,11 +3,12 @@
 Deux tracés : « naturel » (rues sinueuses qui se ramifient depuis les portes, comme une ville qui a poussé)
 et « quadrillage » (avec des remparts carrés). Les monuments sont posés avant les ruelles : rien ne se chevauche.
 """
+import functools
 import math
 import random
 from collections import deque
 
-from . import batisses, bourg, chateau, gen, logis, pyramide, references
+from . import batisses, bourg, chateau, gen, logis, maisons, nature, pyramide, references
 from .formes import Bat, V4, dilate, disque, rect, ronge
 from .plan import _ROT, Volume
 from .styles import STYLES, stairs, slab
@@ -173,6 +174,7 @@ class Plan:
         self.D = 2 * R + 44
         self.c = self.D // 2
         self.rues, self.occ, self.troncons = set(), set(), []
+        self.reserve = set()      # passages à garder libres : on y marche, on n'y bâtit pas
         self.ondes = [(k, rng.uniform(.02, .07) / (k - 1) * 1.6, rng.random() * 6.28) for k in (2, 3, 5)] if forme == "naturel" else []
 
     def rayon(self, a):
@@ -229,7 +231,8 @@ def _naturel(P, portes, larg):
         P.poser(pts, larg, 0)
 
 
-def _ramifier(P, larg):
+def _ramifier(P, larg, ecart=12):
+    """Ruelles en branches ; ecart : place laissée entre deux rues, de quoi loger des maisons et leurs jardins."""
     rng = P.rng
     file = deque(P.troncons)
     while file:
@@ -241,14 +244,14 @@ def _ramifier(P, larg):
         while i < len(pts) - 5:
             x, z, a = pts[i]
             if P.marge(x, z) > 12 and math.hypot(x - P.c, z - P.c) > 13:
-                soi = disque(x, z, 7) & P.rues
+                soi = disque(x, z, ecart + 1) & P.rues
                 b = P.tracer(x, z, a + cote * rng.uniform(1.05, 1.9), rng.randint(22, 58) - 6 * niv, larg - 1, .035, soi)
                 # une ruelle collée à une autre ne sert à rien
-                libre = sum(1 for q in b[6:] if not (disque(q[0], q[1], 6) & P.rues - soi))
+                libre = sum(1 for q in b[6:] if (disque(q[0], q[1], ecart) & P.rues).issubset(soi))
                 if len(b) > 12 and libre > .6 * len(b[6:]):
                     P.poser(b, max(2, larg - 1 - (niv > 0)), niv + 1)
                     file.append(P.troncons[-1])
-            i += rng.randint(7, 13)
+            i += rng.randint(ecart, ecart + 8)
             cote = -cote if rng.random() < .75 else cote
 
 
@@ -361,29 +364,17 @@ def gen_ville(prog, rng=None):
     """Recommence avec une enceinte plus large tant que tout n'a pas trouvé sa place."""
     graine = (rng or random.Random(0)).random()
     mons = _monuments(prog, random.Random(graine))
-    sans, avec = prog.get("sans") or [], prog.get("avec") or []
-    tous = [b for b in bourg.NOMS if b not in sans]
-    peuple = prog.get("maisons", 12) >= 9   # premier avis, corrigé en comptant les lits
-    for essai in range(3):
-        services = [(b, _sans_air(bourg.gen(b, prog.get("style_guilde") or _style_ville(prog) if b != "mairie" else _style_ville(prog),
-                                            random.Random(graine + i)))) for i, b in enumerate(tous if peuple else [b for b in tous if b in avec])]
-        ech = 1.0
-        for k in range(9):    # un autre tracé à chaque essai : certains tirages n'ont pas assez de rues
-            v, ok = _gen_ville(prog, random.Random(graine + k), ech, mons, services)
-            if ok:
-                break
-            ech *= 1.1
-        if peuple == (_lits(v) > SEUIL) or essai and peuple:   # au troisième avis on les garde
+    # mairie et deux petites guildes : toujours dans un bourg ou une ville, jamais dans un village
+    quels = [] if prog.get("echelle") == "village" else [b for b in bourg.NOMS if b not in (prog.get("sans") or [])]
+    services = [(b, _sans_air(bourg.gen(b, prog.get("style_guilde") or _style_ville(prog) if b != "mairie" else _style_ville(prog),
+                                        random.Random(graine + i)))) for i, b in enumerate(quels)]
+    ech = 1.0
+    for k in range(9):    # un autre tracé à chaque essai : certains tirages n'ont pas assez de rues
+        v, ok = _gen_ville(prog, random.Random(graine + k), ech, mons, services)
+        if ok:
             break
-        peuple = not peuple
+        ech *= 1.1
     return v
-
-
-SEUIL = 15    # au-delà de 15 habitants : mairie et deux guildes près de la place
-
-
-def _lits(v):
-    return sum(b.name.endswith("_bed") and b.props["part"] == "foot" for b in v.cells.values())
 
 
 def _style_ville(prog):
@@ -430,7 +421,7 @@ def _services(P, g, services, rp):
 
 
 def _monuments(prog, rng):
-    style, village, out = prog.get("style", "medieval"), prog.get("echelle") == "village", []
+    style, village, out = prog.get("style", "medieval"), prog.get("echelle") in ("village", "bourg"), []   # monuments de taille modeste
     if prog.get("reference") in references.tout():
         style = references.tout()[prog["reference"]].get("base", style)
     for typ in ("chateau", "cathedrale", "guilde", "pyramide"):
@@ -464,7 +455,7 @@ def _monuments(prog, rng):
 
 
 def _gen_ville(prog, rng, ech, monuments, services=()):
-    """prog : {echelle, style, maisons, cathedrale, chateau, guilde, tour, remparts: naturel|cercle|carre|aucun,
+    """prog : {echelle: village|bourg|ville, style, maisons, cathedrale, chateau, guilde, tour, remparts: naturel|cercle|carre|aucun,
                reference, ref_cathedrale, ref_chateau, style_guilde}."""
     style = prog.get("style", "medieval")
     ref = references.choisir("ville", style, rng, prog.get("reference"))
@@ -472,17 +463,18 @@ def _gen_ville(prog, rng, ech, monuments, services=()):
     if prog.get("reference") and ref:
         style = ref.get("base", style)
     village = prog.get("echelle") == "village"
-    n = prog.get("maisons", 12 if village else 40)
+    bourg_ = prog.get("echelle") == "bourg"
+    n = prog.get("maisons", 12 if village else 25 if bourg_ else 40)
     remparts = prog.get("remparts") or ("aucun" if village else "naturel")
     etmax = (ref or {}).get("etages", 2)
-    aire = n * (200 if village else 125) + sum((v.size[0] + 10) * (v.size[2] + 10) * 1.35 for _, v, _ in monuments) + 400 * len(services) + 900
+    aire = n * (330 if village else 215 if base.get("maisons") != "plat" else 190) + sum((v.size[0] + 10) * (v.size[2] + 10) * 1.35 for _, v, _ in monuments) + 400 * len(services) + 900
     R = int(math.sqrt(aire / math.pi) * ech * (.89 if remparts == "carre" else 1)) + 6
     R = max(R, max([0] + [int(math.hypot(v.size[0], v.size[2]) * .72) + 12 for _, v, _ in monuments]))
     P = Plan(R, {"carre": "carre", "cercle": "cercle"}.get(remparts, "naturel"), rng)
     D, c = P.D, P.c
     hmax = max([v.size[1] for _, v, _ in monuments] + [46])
     g = Bat((D, hmax + 2, D), base, clear=False)  # grande carte : pas d'air partout (trop lourd)
-    larg = 4 if village else 5
+    larg = 4 if village or bourg_ else 5
     if P.forme == "carre":
         portes = [0, math.pi / 2, math.pi, 3 * math.pi / 2]
         for a in portes:
@@ -513,59 +505,104 @@ def _gen_ville(prog, rng, ech, monuments, services=()):
             return g.v, False
         poses.append((typ, r))
     (_quadrillage if P.forme == "carre" else _ramifier)(P, larg)
-    # maisons : le long des rues, le centre d'abord, retraits et tailles inégaux
-    cand = []
-    for pts, lg, _ in P.troncons:
-        for i in range(3, len(pts) - 1):
-            x, z, a = pts[i]
-            for s in (-1, 1):
-                cand.append((math.hypot(x - c, z - c) + rng.random() * 22, x, z, a + s * math.pi / 2, lg))
-    cand.sort()
-    places, arrets, plans = 0, [], []
-    for d, x, z, a, lg in cand:
+    # maisons : le long des rues, le centre d'abord ; serrées et riches au milieu, éparses et pauvres vers l'enceinte
+    def le_long(trs):
+        out = []
+        for pts, lg, _ in trs:
+            for i in range(3, len(pts) - 1):
+                x, z, a = pts[i]
+                for s in (-1, 1):
+                    out.append((math.hypot(x - c, z - c) + rng.random() * 22, x, z, a + s * math.pi / 2, lg))
+        return sorted(out)
+    cand = le_long(P.troncons)
+    plat = base.get("maisons") == "plat"
+    modeles = [] if plat or style == "japonais" else sorted(maisons.MODELES)
+    places, arrets, plans, lots = 0, [], [], []
+    voeu, refus = None, 99
+    # d'abord les modèles voulus, puis des maisons à colombages, puis on perce de nouvelles ruelles ; à la fin, de petites dans les creux
+    for tour in (0, 1, 0, 1, 0, 1, 2):
+        serre = tour == 2
         if places >= n:
             break
-        nx, nz = math.cos(a), math.sin(a)
-        ville_h = 0 if village else (d < R * .55)
-        w, l = rng.choice([7, 7, 9, 9, 11]), rng.choice([7, 9, 9, 11])
-        if rng.random() < .5 and rect(*_boite(x, z, *(-q for q in FACES[_face(-nx, -nz)]), lg, 0, 13, 13)) & P.occ:
-            w = l = 7            # dent creuse : une petite maison comble le trou
-        et = 1 + (rng.random() < (.35 if village else .7)) + (etmax >= 3 and ville_h and rng.random() < .5)
-        if P.marge(x, z) < 8:
-            continue
-        face = _face(-nx, -nz)
-        fx, fz = FACES[face]
-        recul = rng.choice([0, 0, 1, 1, 2, 3] if village else [0, 0, 0, 1, 1])
-        # emprise au sol approchée : si même la plus petite ne tient pas, inutile de construire
-        mini = rect(*_boite(x, z, -fx, -fz, lg, recul, 7, 7))
-        if mini & P.occ or mini & P.rues:
-            continue
-        g1, bout = rng.randrange(1 << 30), rng.random() < (.08 if village else .2)
-        W, L = (q - 2 for q in logis.emprise(base, w, l, g1))   # une case de débord de toit tolérée de chaque côté
-        x0, z0, x1, z1 = _boite(x, z, -fx, -fz, lg, recul, *((W, L) if fz else (L, W)))
-        E = rect(x0, z0, x1, z1)
-        if E & P.occ or E & P.rues or any(P.marge(q, t) < 6 for q in (x0, x1) for t in (z0, z1)):
-            continue
-        P.occ |= E
-        places += 1
-        plans.append((_style_maison(base, ref, rng), w, l, et, g1, bout, face, x0, z0))
+        if tour == 0 and plans or serre:
+            avant = len(P.troncons)
+            if not serre and P.forme != "carre":
+                _ramifier(P, larg, 6)
+            cand = le_long(P.troncons if serre else P.troncons[avant:])
+        for d, x, z, a, lg in cand:
+            if places >= n:
+                break
+            if P.marge(x, z) < 8:
+                continue
+            nx, nz = math.cos(a), math.sin(a)
+            face = _face(-nx, -nz)
+            fx, fz = FACES[face]
+            q = 1.0 if village else min(1.0, max(.12, (d - 11) / (.8 * R)))     # 0 : la place, 1 : l'enceinte
+            recul = 0 if serre else rng.choice([0, 0, 0, 1] if q < .4 else [0, 1, 1, 2, 3] if q < .7 else [1, 2, 2, 3, 4, 5, 6])
+            if tour == 0 and (x - fx * (lg // 2 + 4 + recul), z - fz * (lg // 2 + 4 + recul)) in P.occ:     # déjà bâti ici
+                continue
+            if tour == 0 and refus > 25:
+                voeu, refus = _modele(rng, q, village, modeles), 0
+            refus += 1
+            for essai in (voeu if tour == 0 else None,):
+                g1 = rng.randrange(1 << 30)
+                if essai:
+                    W, L = (t - 2 for t in _dims(essai))
+                    m = (essai,)
+                else:
+                    w, l = (7, 7) if serre or rng.random() < .35 else (rng.choice([7, 9, 9, 11]), rng.choice([7, 9, 9, 11]))
+                    et = 1 + (rng.random() < (.35 if q > .7 else .75)) + (etmax >= 3 and q < .55 and rng.random() < .5)
+                    W, L = (t - 2 for t in logis.emprise(base, w, l, g1))   # une case de débord de toit tolérée de chaque côté
+                    m = (None, w, l, et, rng.random() < (.08 if village else .2))
+                for r in range(recul, recul + (20 if tour else 8)):      # rue en biais : on recule jusqu'à ce que la maison tienne
+                    x0, z0, x1, z1 = _boite(x, z, -fx, -fz, lg, r, *((W, L) if fz else (L, W)))
+                    E = rect(x0, z0, x1, z1)
+                    if any(P.marge(u, t) < 6 for u in (x0, x1) for t in (z0, z1)):
+                        E = None; break
+                    if E.isdisjoint(P.rues) and (not tour or E.isdisjoint(P.occ) and E.isdisjoint(P.reserve)):      # ou au fond d'une venelle
+                        break
+                else:
+                    E = None
+                if E is None or not E.isdisjoint(P.occ) or not E.isdisjoint(P.reserve):
+                    continue
+                devant = {(u + fx, t + fz) for u, t in E} - E
+                if not devant.isdisjoint(P.occ):
+                    continue
+                P.occ |= E
+                if not _relier(P, *(((x0 + x1) // 2, z1 + 1 if fz > 0 else z0 - 1) if fz else (x1 + 1 if fx > 0 else x0 - 1, (z0 + z1) // 2)), 1, 40):
+                    P.occ -= E      # enclavée
+                    continue
+                P.reserve |= devant
+                places += 1; refus = 99
+                plans.append((_style_maison(base, ref, rng), m, g1, face, x0, z0, E))
+                rang = maisons.MODELES[essai][1] if essai else 0 if q > .7 else 1
+                if not serre and rng.random() < (.3 if q < .4 else .75 if q < .7 else .95):
+                    lot = _parcelle(P, (x0, z0, x1, z1), fx, fz, q, rng)
+                    if lot:
+                        P.occ |= lot; lots.append((lot, rang))
+                if not serre and q > .4:        # un passage entre voisins
+                    P.reserve |= rect(x0 - 1, z0 - 1, x1 + 1, z1 + 1)
+                break
     if places < .95 * n and ech < 2.1:
         return g.v, False   # inutile de bâtir : on recommence plus large
-    for st1, w, l, et, g1, bout, face, x0, z0 in plans:
-        vr = _sans_air(logis.maison(st1, w, l, et, random.Random(g1), bout)).rotated(_ROT[face])
+    compte = {}
+    for st1, m, g1, face, x0, z0, E in plans:
+        compte[m[0] or "colombages"] = compte.get(m[0] or "colombages", 0) + 1
+        vr = maisons.gen(m[0], st1, random.Random(g1)) if m[0] else logis.maison(st1, *m[1:4], random.Random(g1), m[4])
+        vr = _sans_air(vr).rotated(_ROT[face])
         fx, fz = FACES[face]
         _coller(g, vr, x0 - 1, z0 - 1)
         porte = next(((p[0] + x0 - 1, p[2] + z0 - 1) for p, b in vr.cells.items()
                       if p[1] == 1 and b.name.endswith("_door") and FACES[face] == _sens(b)), None)
         if porte:
-            arrets.append((porte[0] + fx, porte[1] + fz, fx, fz))
-    for x, z, fx, fz in arrets:  # sentier de chaque porte à la rue
-        q = 0
-        while (x, z) in P.occ and q < 6:   # marge devant la façade
-            P.sentiers.add((x, z)); x += fx; z += fz; q += 1
+            arrets.append((porte[0] + fx, porte[1] + fz, fx, fz, E))
+    for x, z, fx, fz, E in arrets:  # sentier de chaque porte à la rue
+        while (x, z) in E:   # marge ou cour devant la façade
+            P.sentiers.add((x, z)); x += fx; z += fz
         _relier(P, x, z, 1, 40)
     if P.forme != "carre":
         _elaguer(P, place)
+    puits = nature.puits_publics(g, P, 1 + n // 14, rng)
     pave = _sols(g, P, base, village, place, dehors)
     if remparts != "aucun":
         _remparts(g, P, portes, base, ref, prog.get("tour", 0), larg, pave)
@@ -575,11 +612,56 @@ def _gen_ville(prog, rng, ech, monuments, services=()):
             x, z = round(c + P.rayon(a) * math.cos(a)), round(c + P.rayon(a) * math.sin(a))
             _tour_guet(g, P, x, z, base, 22, ref)
     _place(g, P, c, rp, base, rng)
-    _verdure(g, P, village, rng, base, set(dehors and [(x, z) for x, z, _ in dehors]))
+    nature.poser_puits(g, puits, base, pave)
+    jardins = [nature.jardin(g, P, E, rang, rng, base) for E, rang in lots]
+    bosquets = nature.verdure(g, P, rng, base, [(x, z) for x, z, _ in dehors], village or bourg_)
     v = g.v
     v.info = {"maisons": places, "reference": (ref or {}).get("nom"),
-              "monuments": [(t, (r or {}).get("nom")) for t, r in poses], "trace": P.forme, "services": pres}
+              "monuments": [(t, (r or {}).get("nom")) for t, r in poses], "trace": P.forme, "services": pres,
+              "modeles": compte, "jardins": len(jardins), "puits": len(puits), "bosquets": bosquets}
     return v, places >= .95 * n
+
+
+CENTRE = {"etroite": 4, "boutique": 4, "tourelle": 3, None: 2, "pierre": 1}
+MILIEU = {"pierre": 3, "en_l": 3, "boutique": 1, "etroite": 1, None: 3}
+PAUVRE = {"chaumiere": 5, "longere": 3, "ferme": 1, None: 1}
+HAMEAU = {"chaumiere": 4, "longere": 3, "ferme": 2, "pierre": 2, "en_l": 1, None: 2}
+
+
+def _modele(rng, q, village, connus):
+    """Modèle de maison selon la distance à la place (q de 0 à 1) ; None : maison à colombages de taille variable."""
+    t = HAMEAU if village else CENTRE if q < .38 else MILIEU if q < .68 else PAUVRE
+    t = {k: p for k, p in t.items() if k is None or k in connus}
+    return rng.choices(list(t), list(t.values()))[0]
+
+
+@functools.lru_cache(None)
+def _dims(modele):
+    v = maisons.gen(modele, "medieval", random.Random(0))
+    return v.size[0], v.size[2]
+
+
+def _parcelle(P, boite, fx, fz, q, rng):
+    """Terrain libre derrière la maison (ou sur un côté), à clore en jardin ; None s'il n'y a pas la place."""
+    x0, z0, x1, z1 = boite
+    ax, az = -fx, -fz
+    essais = []
+    for prof in range(rng.randint(5, 8 if q < .7 else 10), 3, -1):
+        if ax:
+            essais.append((x1 + 2, z0, x1 + 1 + prof, z1) if ax > 0 else (x0 - 1 - prof, z0, x0 - 2, z1))
+        else:
+            essais.append((x0, z1 + 2, x1, z1 + 1 + prof) if az > 0 else (x0, z0 - 1 - prof, x1, z0 - 2))
+    for prof in (7, 6, 5, 4):
+        for s in rng.sample((-1, 1), 2):
+            if ax:
+                essais.append((x0, z1 + 2, x1, z1 + 1 + prof) if s > 0 else (x0, z0 - 1 - prof, x1, z0 - 2))
+            else:
+                essais.append((x1 + 2, z0, x1 + 1 + prof, z1) if s > 0 else (x0 - 1 - prof, z0, x0 - 2, z1))
+    for a, b, c, d in essais:
+        E = rect(a, b, c, d)
+        if not E & P.occ and not E & P.reserve and not dilate(E) & P.rues and all(P.marge(u, t) > 5 for u in (a, c) for t in (b, d)):
+            return E
+    return None
 
 
 def _sens(b):
@@ -724,68 +806,3 @@ def _tour_guet(g, P, x, z, st, h, ref):
     coiffe = "creneaux" if st.get("maisons") == "plat" else "pyramide"
     chateau.tour_etages(g, x, z, 4, h, coiffe, False, [0], [(dx, dz, 0)])
     P.occ |= rect(x - 5, z - 5, x + 5, z + 5)
-
-
-def planter(g, x, z, rng, st):
-    """Un arbre du pays : palmier, cyprès, sapin, cerisier, chêne."""
-    sec = st["chemin"] in ("sand", "packed_mud")
-    grec = st["mur"] == "white_concrete" and st.get("maisons") == "plat"
-    if sec:
-        h = rng.randint(6, 9)     # palmier
-        g.fill("jungle_log", x, 1, z, x, h, z)
-        for a, b in V4:
-            for k in (1, 2, 3):
-                g.put("jungle_leaves", x + a * k, h + 1 - (k == 3), z + b * k, persistent="true")
-            g.put("jungle_leaves", x + a + b, h, z + b + a, persistent="true")
-        g.put("jungle_leaves", x, h + 1, z, persistent="true")
-    elif grec and rng.random() < .6:  # cyprès
-        h = rng.randint(7, 10)
-        g.fill("spruce_log", x, 1, z, x, 2, z)
-        for y in range(2, h + 1):
-            g.pose("spruce_leaves", disque(x, z, 1 if y < h - 2 else 0), y, persistent="true")
-    elif st["mur"] in ("spruce_planks",) or rng.random() < .25:
-        chateau.sapin(g, x, 1, z, rng.randint(6, 10))
-    else:
-        es = rng.choice(["oak", "oak", "birch", "cherry" if "bamboo" in st["sol"] else "oak"])
-        g.arbre(x, 1, z, es + "_log", es + "_leaves", rng.randint(3, 6), rng.uniform(2, 3))
-
-
-def _verdure(g, P, village, rng, st, chemins):
-    """Jardins, haies et arbres dans les creux ; champs et bois au dehors."""
-    sec = st["chemin"] in ("sand", "packed_mud")
-    grec = st["mur"] == "white_concrete" and st.get("maisons") == "plat"
-    pris = P.occ | P.rues | {q for x, z in chemins for q in disque(x, z, 3)}
-    fleurs = ["poppy", "dandelion", "cornflower", "oxeye_daisy", "azure_bluet", "short_grass", "short_grass", "fern"]
-
-    arbre = lambda x, z: planter(g, x, z, rng, st)
-    n = 0
-    for _ in range(int(P.D ** 2 / 34)):
-        x, z = rng.randrange(4, P.D - 4), rng.randrange(4, P.D - 4)
-        m = P.marge(x, z)
-        if (x, z) in pris or g.get(x, 1, z) is not None:
-            continue
-        dedans = m > 5
-        if not dedans and village and -26 < m < -5 and rng.random() < .10:   # champ clos
-            a, b = rng.randint(4, 7), rng.randint(4, 6)
-            E = rect(x, z, x + a, z + b)
-            if not dilate(E, 1) & pris and all(q[0] < P.D and q[1] < P.D and g.get(q[0], 1, q[1]) is None for q in E):
-                cult = rng.choice(["wheat", "wheat", "carrots", "potatoes"])
-                for q in ronge(E):
-                    eau = q[0] == x + a // 2
-                    g.put("water" if eau else "farmland", q[0], 0, q[1], **({} if eau else {"moisture": "7"}))
-                    g.put(cult, q[0], 1, q[1], age="7") if not eau else None
-                g.pose("oak_fence", E - ronge(E), 1); g.put("oak_fence_gate", x + a // 2 + 1, 1, z + b, facing="south")
-                pris |= dilate(E, 1)
-            continue
-        r = rng.random()
-        zone = disque(x, z, 3)
-        if r < (.22 if dedans else .16) and not zone & pris and all(g.get(a, 4, b) is None for a, b in zone):
-            arbre(x, z); pris |= disque(x, z, 2); n += 1
-        elif dedans and r < .3 and not sec:
-            g.put(rng.choice(["oak_leaves", "azalea", "flowering_azalea"]), x, 1, z, **({}))
-        elif dedans and r < .34:
-            g.put(rng.choice(["barrel", "hay_block", "composter"]), x, 1, z)
-        elif not sec:
-            g.put(rng.choice(fleurs), x, 1, z)
-        elif r < .5:
-            g.put("dead_bush", x, 1, z)

@@ -113,7 +113,7 @@ def vite(texte, out, face="sud", apercu=False, publier=False):
     t0 = time.perf_counter()
     v, d = demande.generer(texte)
     print(f"compris : {d['type']} · style {d['style']} · taille {d['taille']}"
-          + (f" · {d['n']} maisons" if d["type"] in ("village", "ville") else "") + f" · graine {d['graine']}")
+          + (f" · {d['n']} maisons" if d["type"] in ("village", "bourg", "ville") else "") + f" · graine {d['graine']}")
     for i, e in enumerate(plan.tourner_emplacements(d["details"].get("emplacements") or [], v.size, plan._ROT[face]), 1):
         print(f"emplacement {i} : coin x={e['x']} z={e['z']}, {e['largeur']}×{e['profondeur']}, "
               f"comptoir au {e['face']} (milieu x={e['comptoir'][0]} z={e['comptoir'][1]})")

@@ -159,7 +159,7 @@ def gen(style, rng, n=None, largeur=None, profondeur=None):
                 occ |= E
     occ |= disque(cx, cz, r + 4)
     # arbres dans leur carré de terre, bordés de pierre ; feuillage à l'écart des échoppes
-    from .ville import planter
+    from .nature import planter
     arbres = []
     cand = [(x, z) for x in range(3, W - 3) for z in range(3, Z - 3)
             if all(ecart((x, z, x, z), e.boite) >= 3 for e in places) and libre(rect(x - 1, z - 1, x + 1, z + 1))]
