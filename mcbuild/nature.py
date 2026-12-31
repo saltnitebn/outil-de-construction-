@@ -252,7 +252,7 @@ def verdure(g, P, rng, st, chemins, champs=True):
                 if r < .05:
                     g.put("dead_bush", x, 1, z)
                 elif a > .62 and r < .5 and sol is not None and sol.name == "sand":
-                    g.put(rng.choice(["sandstone", "coarse_dirt", "sand"]), x, 0, z)
+                    g.put(rng.choice(["sandstone", "sand"]), x, 0, z)
                 continue
             if sol is None or sol.name != "grass_block":
                 continue

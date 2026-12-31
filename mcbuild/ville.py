@@ -603,6 +603,13 @@ def _gen_ville(prog, rng, ech, monuments, services=()):
     if P.forme != "carre":
         _elaguer(P, place)
     puits = nature.puits_publics(g, P, 1 + n // 14, rng)
+    for _ in range(40 + 3 * n):      # potagers et vergers communs dans les grands vides, le long de l'enceinte surtout
+        if len(lots) >= n:
+            break
+        x, z = rng.randrange(8, D - 22), rng.randrange(8, D - 22)
+        E = rect(x, z, x + rng.randint(7, 13), z + rng.randint(6, 10))
+        if all(P.marge(*q) > 8 for q in (min(E), max(E), (max(E)[0], z), (x, max(E)[1]))) and not dilate(E, 2) & (P.occ | P.rues) and not E & P.reserve:
+            P.occ |= E; lots.append((E, 0))
     pave = _sols(g, P, base, village, place, dehors)
     if remparts != "aucun":
         _remparts(g, P, portes, base, ref, prog.get("tour", 0), larg, pave)
@@ -625,7 +632,7 @@ def _gen_ville(prog, rng, ech, monuments, services=()):
 CENTRE = {"etroite": 4, "boutique": 4, "tourelle": 3, None: 2, "pierre": 1}
 MILIEU = {"pierre": 3, "en_l": 3, "boutique": 1, "etroite": 1, None: 3}
 PAUVRE = {"chaumiere": 5, "longere": 3, "ferme": 1, None: 1}
-HAMEAU = {"chaumiere": 4, "longere": 3, "ferme": 2, "pierre": 2, "en_l": 1, None: 2}
+HAMEAU = {"chaumiere": 3, "longere": 3, "ferme": 2, "pierre": 2, "en_l": 1, None: 2}
 
 
 def _modele(rng, q, village, connus):
