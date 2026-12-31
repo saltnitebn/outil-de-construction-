@@ -25,6 +25,9 @@ Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
   emplacements vides de 5×4, au moins 7 blocs entre deux comptoirs ; leurs coordonnées sont affichées par `vite`.
 - **Pyramides** (`mcbuild/pyramide.py`) : « grande pyramide égyptienne » (Khéops : couloirs, grande galerie, chambres de la reine
   et du roi) ou « pyramide maya » (El Castillo : quatre escaliers, temple, trône du jaguar à l'intérieur). Seule ou dans une ville.
+- **Mairie et petites guildes** (`mcbuild/bourg.py`, 13×13) : « mairie », « très petite guilde », « guilde des marchands ».
+  Un village ou une ville de plus de 15 lits les reçoit d'office près de la place, porte sur la rue (« sans mairie », « sans guilde » pour s'en passer).
+- **Nombre de lits** affiché à la fin de chaque génération (un lit = un habitant).
 - **Tenir dans un terrain** : `largeur=` et `profondeur=` donnent la taille maximale de n'importe quel bâtiment seul.
 - **Blocs d'autres mods** : un fichier JSON suffit ([docs/BLOCS_MODS.md](docs/BLOCS_MODS.md)).
 - **Panneaux et coffres** : textes et contenus sont enregistrés dans le `.schem` et le datapack.
@@ -60,7 +63,7 @@ Aucune IA ni plan bloc par bloc : la phrase est lue par mots-clés (`mcbuild/dem
 **générateur paramétrique** (`mcbuild/gen.py`) construit le bâtiment complet, intérieur compris.
 - Types : `maison`, `guilde` (taverne, auberge), `tour` (donjon, phare), `pyramide` (égyptienne, maya), `cathedrale` (église, chapelle, basilique), `village` (+ nombre de maisons).
 - Styles (`mcbuild/styles.py`) : `medieval`, `baroque`, `gothique`, `japonais`, `nordique`, `desert` (+ synonymes : viking, rococo, moyen âge…).
-- Tailles : `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
+- Tailles : `très petit`, `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
 - Pose : `/function construction:<nom>` place le bâtiment avec son sol (fondations, chemins) à vos pieds.
 
 Le mode lent (plans YAML ci-dessous) reste là pour les pièces uniques et les retouches détaillées.

@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import blocks as B
-from . import batisses, demande, entites, export, gen, maj, plan, pyramide, references, render, textures
+from . import batisses, bourg, demande, entites, export, gen, maj, plan, pyramide, references, render, textures
 from .styles import STYLES
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "app")
@@ -268,10 +268,10 @@ def liste():
     modeles = sorted(os.path.splitext(os.path.basename(p))[0]
                      for p in glob.glob(os.path.join(plan.MODEL_DIR, "**", "*.yaml"), recursive=True))
     return {"projets": projets, "modeles": modeles, "styles": list(STYLES),
-            "types": gen.NOMS, "tailles": ["petit", "moyen", "grand", "immense"],
+            "types": gen.NOMS, "tailles": ["mini", "petit", "moyen", "grand", "immense"],
             "textures": etat_textures(),
             "references": {t: [{"id": i, "nom": r["nom"], "lieu": r["lieu"], "dediee": i in batisses.DEDIEES} for i, r in references.tout().items()
-                               if r["type"] == t] for t in ("chateau", "cathedrale", "ville")} | {"pyramide": [{**r, "dediee": False} for r in pyramide.GENRES.values()]}}
+                               if r["type"] == t] for t in ("chateau", "cathedrale", "ville")} | {"pyramide": [{**r, "dediee": False} for r in pyramide.GENRES.values()], "guilde": [{**r, "dediee": False} for r in bourg.VERSIONS.values()]}}
 
 
 def tous_les_blocs():

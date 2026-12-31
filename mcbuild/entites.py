@@ -87,6 +87,9 @@ RESERVES = {
     "culte": [("candle", 4, 16), ("book", 1, 4), ("white_wool", 1, 4), ("gold_nugget", 2, 12), ("paper", 2, 8)],
     "pyramide": [("gold_ingot", 2, 9), ("gold_nugget", 5, 20), ("emerald", 1, 4), ("lapis_lazuli", 3, 12), ("bone", 1, 5),
                  ("paper", 2, 6), ("golden_apple", 1, 1), ("rotten_flesh", 1, 4)],
+    "mairie": [("paper", 6, 24), ("book", 1, 4), ("ink_sac", 2, 8), ("feather", 2, 8), ("map", 1, 1), ("gold_nugget", 4, 20), ("clock", 1, 1)],
+    "marchands": [("emerald", 3, 16), ("gold_nugget", 6, 30), ("paper", 3, 12), ("white_wool", 4, 16), ("leather", 3, 12), ("iron_ingot", 3, 12),
+                  ("sugar", 4, 16), ("lapis_lazuli", 3, 12), ("map", 1, 1)],
     "tonneau": [("wheat", 6, 32), ("potato", 4, 24), ("carrot", 4, 24), ("salmon", 2, 8), ("sweet_berries", 4, 16), ("beetroot", 4, 16),
                 ("coal", 4, 16)],
 }

@@ -365,3 +365,54 @@ def test_pyramide_en_ville_et_terrain():
     assert v.size[0] <= 50 and v.size[2] <= 50
     with pytest.raises(ValueError, match="Le plus petit fait"):
         demande.generer("pyramide largeur=20 profondeur=20")
+
+
+@pytest.mark.parametrize("style", ["medieval", "japonais", "grec", "marocain"])
+@pytest.mark.parametrize("phrase, L, n", [("mairie", 13, 0), ("très petite guilde", 15, 2), ("guilde des marchands", 15, 0)])
+def test_mairie_et_petites_guildes(phrase, L, n, style):
+    from mcbuild import demande, marche
+    v, d = demande.generer(f"{phrase} style={style}")
+    assert v.size[0] <= L and v.size[2] <= L and d["details"]["lits"] == n
+    vus = marche.accessible(v)
+    coffres = [p for p, b in v.cells.items() if b.name == "chest"]
+    assert len(coffres) >= 2 and max(p[1] for p in coffres) == 6      # il y en a à l'étage
+    assert all(any((p[0] + a, p[1], p[2] + b) in vus for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) for p in coffres)
+    assert any("lignes" in e and any(m in " ".join(e["lignes"]).lower() for m in ("mairie", "aventuriers", "marchands")) for e in v.entites.values())
+
+
+def _verifie_services(v, d, attendus):
+    from mcbuild import marche
+    info = d["details"]
+    lits = sum(b.name.endswith("_bed") and b.props["part"] == "foot" for b in v.cells.values())
+    assert info["lits"] == lits
+    assert sorted(s["type"] for s in info["services"]) == sorted(attendus)
+    v.connect_all()
+    vus = marche.accessible(v)
+    assert all((s["seuil"][0], 1, s["seuil"][1]) in vus and s["distance"] < 50 for s in info["services"])
+
+
+@pytest.mark.parametrize("phrase, attendus", [
+    ("village de 15 maisons", ["mairie", "aventuriers", "marchands"]),
+    ("ville de 25 maisons en Grèce avec un temple et des remparts carrés", ["mairie", "aventuriers", "marchands"]),
+    ("village de 5 maisons", []), ("village de 5 maisons avec une mairie", ["mairie"]),
+    ("village de 15 maisons sans mairie", ["aventuriers", "marchands"]), ("village viking de 15 maisons sans guilde", ["mairie"])])
+def test_services_pres_de_la_place(phrase, attendus):
+    """Plus de 15 lits : mairie et deux petites guildes près de la place, seuil atteignable depuis dehors."""
+    from mcbuild import demande
+    v, d = demande.generer(phrase)
+    _verifie_services(v, d, attendus)
+    assert (d["details"]["lits"] > 15) == ("15" in phrase or "25" in phrase)
+
+
+def test_sans_et_versions(capsys):
+    from mcbuild import demande
+    from mcbuild.__main__ import main
+    p = demande.comprendre("ville de 20 maisons avec une cathédrale, sans château ni guilde")
+    assert (p["cathedrale"], p["chateau"], p["guilde"], p["sans"]) == (1, 0, 0, ["aventuriers", "marchands"])
+    assert demande.comprendre("hôtel de ville")["type"] == "mairie"
+    assert demande.comprendre("guilde taille=tres_petite version=marchands")["reference"] == "marchands"
+    assert demande.comprendre("grande guilde")["taille"] == "grand"
+    with pytest.raises(ValueError, match="très petite"):
+        demande.comprendre("grande guilde des marchands")
+    assert main(["vite", "maison medieval", "--sortie", "build/test_lits"]) == 0
+    assert "lits : 2 (soit 2 habitants)" in capsys.readouterr().out

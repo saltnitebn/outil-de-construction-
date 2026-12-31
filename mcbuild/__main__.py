@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 
-from . import blocks, demande, export, plan, references, render
+from . import blocks, bourg, demande, export, plan, references, render
 
 
 def _models():
@@ -125,6 +125,10 @@ def vite(texte, out, face="sud", apercu=False, publier=False):
         _zip_and_readme(v, out, f"`python -m mcbuild vite \"{texte}\" --publier`")
     else:
         export.datapack([v], os.path.join(out, "datapack"))
+    n = d["details"]["lits"]
+    print(f"lits : {n}" + (f" (soit {n} habitants)" if n else ""))
+    if d["details"].get("services"):
+        print("près de la place : " + ", ".join(bourg.NOMS[s["type"]].lower() for s in d["details"]["services"]))
     print(f"prêt en {time.perf_counter() - t0:.1f} s -> {out}/  (/function construction:{v.meta['nom']})")
     return 0
 

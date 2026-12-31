@@ -7,7 +7,7 @@ import math
 import random
 from collections import deque
 
-from . import batisses, chateau, gen, logis, pyramide, references
+from . import batisses, bourg, chateau, gen, logis, pyramide, references
 from .formes import Bat, V4, dilate, disque, rect, ronge
 from .plan import _ROT, Volume
 from .styles import STYLES, stairs, slab
@@ -360,14 +360,73 @@ def _placer(P, g, v, ideal, essais=500):
 def gen_ville(prog, rng=None):
     """Recommence avec une enceinte plus large tant que tout n'a pas trouvé sa place."""
     graine = (rng or random.Random(0)).random()
-    ech = 1.0
     mons = _monuments(prog, random.Random(graine))
-    for _ in range(9):
-        v, ok = _gen_ville(prog, random.Random(graine), ech, mons)
-        if ok:
+    sans, avec = prog.get("sans") or [], prog.get("avec") or []
+    tous = [b for b in bourg.NOMS if b not in sans]
+    peuple = prog.get("maisons", 12) >= 9   # premier avis, corrigé en comptant les lits
+    for essai in range(3):
+        services = [(b, _sans_air(bourg.gen(b, prog.get("style_guilde") or _style_ville(prog) if b != "mairie" else _style_ville(prog),
+                                            random.Random(graine + i)))) for i, b in enumerate(tous if peuple else [b for b in tous if b in avec])]
+        ech = 1.0
+        for k in range(9):    # un autre tracé à chaque essai : certains tirages n'ont pas assez de rues
+            v, ok = _gen_ville(prog, random.Random(graine + k), ech, mons, services)
+            if ok:
+                break
+            ech *= 1.1
+        if peuple == (_lits(v) > SEUIL) or essai and peuple:   # au troisième avis on les garde
             break
-        ech *= 1.1
+        peuple = not peuple
     return v
+
+
+SEUIL = 15    # au-delà de 15 habitants : mairie et deux guildes près de la place
+
+
+def _lits(v):
+    return sum(b.name.endswith("_bed") and b.props["part"] == "foot" for b in v.cells.values())
+
+
+def _style_ville(prog):
+    r = references.tout().get(prog.get("reference") or "")
+    return r.get("base", "medieval") if r else prog.get("style", "medieval")
+
+
+def _services(P, g, services, rp):
+    """Mairie et petites guildes : au bord de la place ou d'une rue toute proche, la porte sur la rue."""
+    c, out = P.c, []
+    bords = [(round(c + d * math.cos(a)), round(c + d * math.sin(a)), a + math.pi, 1)
+             for a in (i * math.pi / 36 for i in range(72)) for d in (rp, rp + 1.5)]
+    for pts, lg, _ in P.troncons:
+        bords += [(x, z, a + s * math.pi / 2, lg) for x, z, a in pts[1:-1] for s in (-1, 1) if math.hypot(x - c, z - c) < rp + 25]
+    for quel, v in services:
+        best = None
+        for x, z, a, lg in bords:
+            face = _face(math.cos(a), math.sin(a))     # vers où regarde la façade
+            fx, fz = FACES[face]
+            W, L = (v.size[0], v.size[2]) if fz else (v.size[2], v.size[0])
+            for recul in (0, 1, 2):
+                x0, z0, x1, z1 = _boite(x, z, -fx, -fz, lg, recul, W, L)
+                d = math.hypot((x0 + x1) / 2 - c, (z0 + z1) / 2 - c) + recul
+                if best and d >= best[0]:
+                    continue
+                E = rect(x0, z0, x1, z1)
+                if E & P.occ or E & P.rues or any(P.marge(q, t) < 6 for q in (x0, x1) for t in (z0, z1)):
+                    continue
+                best = (d, x0, z0, x1, z1, face, E)
+        if not best or best[0] > rp + 25:
+            return None
+        d, x0, z0, x1, z1, face, E = best
+        fx, fz = FACES[face]
+        vr = v.rotated(_ROT[face])
+        _coller(g, vr, x0, z0)
+        P.occ |= E
+        q = v.info["entree"]
+        px = x1 + 1 if fx > 0 else x0 - 1 if fx else (x0 + q if fz > 0 else x1 - q)
+        pz = z1 + 1 if fz > 0 else z0 - 1 if fz else (z1 - q if fx > 0 else z0 + q)
+        if not _relier(P, px, pz, 1, 20):
+            return None
+        out.append({"type": quel, "seuil": [px, pz], "face": face, "distance": round(d)})
+    return out
 
 
 def _monuments(prog, rng):
@@ -404,7 +463,7 @@ def _monuments(prog, rng):
     return out
 
 
-def _gen_ville(prog, rng, ech, monuments):
+def _gen_ville(prog, rng, ech, monuments, services=()):
     """prog : {echelle, style, maisons, cathedrale, chateau, guilde, tour, remparts: naturel|cercle|carre|aucun,
                reference, ref_cathedrale, ref_chateau, style_guilde}."""
     style = prog.get("style", "medieval")
@@ -416,7 +475,7 @@ def _gen_ville(prog, rng, ech, monuments):
     n = prog.get("maisons", 12 if village else 40)
     remparts = prog.get("remparts") or ("aucun" if village else "naturel")
     etmax = (ref or {}).get("etages", 2)
-    aire = n * (200 if village else 125) + sum((v.size[0] + 10) * (v.size[2] + 10) * 1.35 for _, v, _ in monuments) + 900
+    aire = n * (200 if village else 125) + sum((v.size[0] + 10) * (v.size[2] + 10) * 1.35 for _, v, _ in monuments) + 400 * len(services) + 900
     R = int(math.sqrt(aire / math.pi) * ech * (.89 if remparts == "carre" else 1)) + 6
     R = max(R, max([0] + [int(math.hypot(v.size[0], v.size[2]) * .72) + 12 for _, v, _ in monuments]))
     P = Plan(R, {"carre": "carre", "cercle": "cercle"}.get(remparts, "naturel"), rng)
@@ -444,6 +503,9 @@ def _gen_ville(prog, rng, ech, monuments):
     if P.forme == "carre":
         place = rect(c - rp, c - rp, c + rp, c + rp)
     P.rues |= place
+    pres = _services(P, g, services, rp)
+    if pres is None:
+        return g.v, False
     poses = []
     for typ, v, r in sorted(monuments, key=lambda m: -m[1].size[0] * m[1].size[2]):
         ideal = {"chateau": R * .62, "cathedrale": rp + v.size[2] / 2 + 3, "guilde": rp + 24, "pyramide": R * .62}[typ]
@@ -516,7 +578,7 @@ def _gen_ville(prog, rng, ech, monuments):
     _verdure(g, P, village, rng, base, set(dehors and [(x, z) for x, z, _ in dehors]))
     v = g.v
     v.info = {"maisons": places, "reference": (ref or {}).get("nom"),
-              "monuments": [(t, (r or {}).get("nom")) for t, r in poses], "trace": P.forme}
+              "monuments": [(t, (r or {}).get("nom")) for t, r in poses], "trace": P.forme, "services": pres}
     return v, places >= .95 * n
 
 
