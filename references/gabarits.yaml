@@ -4,9 +4,9 @@
 # chateau: plan carre|grappe|japonais, tours rondes|carrees, coiffe fleche|pyramide|creneaux, haut (×), cour (taille)
 # seule  : bâtisse reconstruite dans mcbuild/batisses.py ; jamais tirée au hasard, il faut la nommer. mots : autres noms
 # ville  : murs/toits = choix par maison (variété), remparts cercle|carre|aucun, etages max
-eltz: {type: chateau, base: medieval, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.5, cour: 13,
+eltz: {seule: true, mots: ["burg eltz"], type: chateau, base: medieval, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.5, cour: 13,
   palette: {mur: white_terracotta, toit: deepslate_tile, toit_plein: deepslate_tiles, cadre: stripped_dark_oak_log, base: cobblestone}}
-neuschwanstein: {type: chateau, base: baroque, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.8, cour: 15,
+neuschwanstein: {seule: true, type: chateau, base: baroque, plan: grappe, tours: rondes, coiffe: fleche, haut: 1.8, cour: 15,
   palette: {mur: calcite, base: polished_diorite, toit: deepslate_tile, toit_plein: deepslate_tiles, accent: gold_block}}
 hohenzollern: {type: chateau, base: gothique, plan: grappe, tours: rondes, coiffe: creneaux, haut: 1.4, cour: 17,
   palette: {mur: stone_bricks, base: cobbled_deepslate, toit: deepslate_tile, toit_plein: deepslate_tiles}}

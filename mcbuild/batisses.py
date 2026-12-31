@@ -5,6 +5,7 @@ DEDIEES : id de references/batisses.yaml -> constructeur(rng) -> Volume. Façade
 import math
 import random
 
+from . import forts
 from .formes import Bat, bord, dilate, disque, octo, rect, ronge, V4
 from .styles import STYLES, stairs
 
@@ -917,4 +918,5 @@ def westminster(rng=None):
     return g.v
 
 
-DEDIEES = {"cologne": cologne, "borgund": borgund, "kiyomizu": kiyomizu, "westminster": westminster}
+DEDIEES = {"cologne": cologne, "borgund": borgund, "kiyomizu": kiyomizu, "westminster": westminster,
+            "neuschwanstein": forts.neuschwanstein, "eltz": forts.eltz}

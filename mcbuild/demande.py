@@ -168,15 +168,11 @@ def comprendre(texte):
                 maisons=max(1, min(int(n), 300)), reference=(ref or {}).get("id"))
     if largeur or profondeur:
         prog.update(largeur=largeur, profondeur=profondeur)
-    if typ == "guilde":   # deux versions très petites ; la grande guilde est celle des aventuriers
+    if typ == "guilde":   # deux versions, chacune en grand et en très petit
         v = forced.get("version") or ("marchands" if re.search(r"marchand|commerc|negoc", t_libre) else "aventuriers")
         if v not in bourg.VERSIONS:
             raise ValueError(f"version={v} inconnue (connues : {', '.join(bourg.VERSIONS)})")
-        if v == "marchands":
-            if forced.get("taille", "mini") != "mini" or any(TAILLE_MOTS.get(m, "mini") != "mini" for m in mots):
-                raise ValueError("La guilde des marchands n'existe qu'en « très petite » (13×13).")
-            prog["taille"] = taille = "mini"
-        prog["reference"] = v if taille == "mini" else None
+        prog["reference"] = v
     elif typ == "maison" and STYLES[style].get("maisons") != "plat":
         prog["reference"] = maisons.cherche(t_libre)
     elif typ == "mairie":
@@ -307,9 +303,11 @@ def _batir(d, rng):
     if typ == "mairie":
         d["taille"] = "petit"
         return _terrain(bourg.gen("mairie", d["style"], rng)), None
-    if typ == "guilde" and (d["taille"] in ("mini", "nain") or d.get("reference") == "marchands"):
+    if typ == "guilde" and d["taille"] in ("mini", "nain"):
         d["taille"] = "mini"
         return _terrain(bourg.gen("marchands" if d.get("reference") == "marchands" else "aventuriers", d["style"], rng)), None
+    if typ == "guilde" and d.get("reference") == "marchands":
+        return bourg.halle(d["style"], rng, d.get("cour", True)), None
     if typ == "guilde":
         return logis.guilde(d["style"], rng, d["taille"], d.get("cour", True)), None
     if typ == "maison" and d.get("reference") in maisons.MODELES and STYLES[d["style"]].get("maisons") != "plat":
@@ -365,7 +363,7 @@ def _variantes(d, L, P):
         return [{"murs": (w, l, 1 if m == 7 else 3 if w * l > 143 else 2)} for w, l in sorted(dims, key=lambda q: -q[0] * q[1])]
     if typ == "guilde":
         petite = {"taille": "mini"}
-        return [petite] if d["taille"] == "mini" or d.get("reference") == "marchands" else [{}, {"cour": False}, petite]
+        return [petite] if d["taille"] == "mini" else [{}, {"cour": False}, petite]
     if typ == "mairie":
         return [{"taille": "petit"}]
     if typ == "pyramide":

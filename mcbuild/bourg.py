@@ -1,6 +1,6 @@
-"""Petits bâtiments de la place : mairie (13×13), guilde des aventuriers et guilde des marchands (13×13).
+"""Bâtiments de la place : mairie, guilde des aventuriers et guilde des marchands (13×13), et la grande halle des marchands.
 
-Tous : façade au sud, porte au milieu, rez-de-chaussée et étage reliés par un escalier tournant.
+Les petits : façade au sud, porte au milieu, rez-de-chaussée et étage reliés par un escalier tournant.
 """
 import random
 
@@ -205,5 +205,187 @@ def marchands(style, rng):
     for x, z, h in ((10, 9, 2), (9, 9, 1), (10, 8, 1), (10, 7, 1)):
         g.fill("barrel", x, y, z, x, y + h - 1, z, facing="up")
     g.put("hay_block", 9, y, 8); g.put(a + "_wool", 10, y + 1, 8)
+    entites.garnir(g.v, "marchands", rng.randrange(1 << 30))
+    return g.v
+
+
+# --- grande guilde des marchands ---------------------------------------------------------------
+def halle(style, rng=None, cour=True):
+    """Halle marchande (37×38) : arcade ouverte sur la rue, bourse et ses quatre comptoirs, change, chambre forte ;
+    à l'étage conseil, cartes et dortoir des voyageurs ; beffroi à horloge où l'on monte ; cour aux chariots."""
+    rng = rng or random.Random(0)
+    st = _style(style)
+    plat = st.get("maisons") == "plat"
+    X, Z, x0, x1, z0, z1, cx = 37, 38, 4, 32, 13, 32, 18
+    g = Bat((X, 40, Z), st)
+    a, b = rng.sample(["red", "yellow", "blue", "green", "orange"], 2)
+    banc = stairs(st["banc"])
+    axe = {"axis": "x"} if st["cadre"].endswith(("log", "wood")) else {}
+    E, bas = rect(x0, z0, x1, z1), rect(x0, z0, x1, z1 - 4)
+    h1, h2 = 6, 11
+    g.pose("grass_block", rect(0, 0, X - 1, Z - 1), 0); g.pose("chemin", dilate(E) | rect(cx - 2, z1, cx + 2, Z - 1), 0)
+    g.pose("base", E, 0); g.pose("sol", ronge(bas), 0); g.pose("sol2", rect(cx - 2, z0 + 1, cx + 2, z1 - 5), 0)
+    g.vide(E, 1, h2); g.murs(bas, 1, 2, "base"); g.murs(bas, 3, h1)
+    g.murs(E, h1 + 1, h2); g.pose("sol", E, h1); g.pose("plafond", ronge(E), h2)
+    for C, y0, y1, zs in ((bas, 1, h1, z1 - 4), (E, h1 + 1, h2, z1)):
+        for x, z in bord(C):
+            u = x - x0 if z in (z0, zs) else z - z0
+            if x in (x0, x1) and z in (z0, zs) or u % 4 == 0:
+                g.fill("cadre", x, y0, z, x, y1, z)
+            else:
+                g.fill("vitre", x, y0 + 1, z, x, y0 + 2 + (u % 4 == 2), z)
+    for y in (h1, h2):
+        g.pose("cadre", bord(E), y, **axe)
+    # arcade : piliers, arcs, auvents rayés, étals devant
+    for x in range(x0, x1 + 1, 4):
+        g.fill("colonne", x, 1, z1, x, h1 - 1, z1)
+        for d, f in ((1, "west"), (-1, "east")):
+            if x0 <= x + d <= x1:
+                g.put("corniche", x + d, h1 - 1, z1, facing=f, half="top")
+    for x in range(x0, x1 + 1):
+        if abs(x - cx) > 2:
+            g.put((a if x % 2 else "white") + "_wool", x, h1 - 1, z1 + 1); g.put((a if x % 2 else "white") + "_carpet", x, h1 - 1, z1 + 2)
+    for z in range(z1 - 3, z1):
+        g.fill("colonne", x0, 1, z, x0, 1, z); g.fill("colonne", x1, 1, z, x1, 1, z)
+    for x, k in zip((6, 7, 9, 11, 13, 23, 25, 27, 29, 30), ("barrel", "hay_block", "melon", "barrel", "composter", "pumpkin", "barrel", "hay_block", "melon", "barrel")):
+        g.put(k, x, 1, z1 - 3, **({"facing": "up"} if k == "barrel" else {}))
+        if k in ("hay_block", "composter"):
+            g.put("decorated_pot", x, 2, z1 - 3)
+    for x in (8, 14, 22, 28):
+        g.hang(x, h1 - 1, z1 - 2, 1)
+    # toit et pignons à redents
+    if plat:
+        g.murs(E, h2 + 1, h2 + 2)
+        for x, z in bord(E):
+            if (x + z) % 3 == 0:
+                g.put("mur", x, h2 + 3, z)
+    else:
+        g.toit(rect(x0 - 40, z0 - 1, x1 + 40, z1 + 1), h2 + 1, 1, clip=rect(x0, z0 - 1, x1, z1 + 1), murs=E)
+        for x in (x0, x1):
+            for i in range(0, 11, 2):
+                for z in (z0 - 1 + i, z1 + 1 - i):
+                    g.fill("base", x, h2 + 1, z, x, h2 + 3 + i, z); g.fill("base", x, h2 + 1, z + (1 if z < 22 else -1), x, h2 + 3 + i, z + (1 if z < 22 else -1))
+            g.fill("vitre", x, h2 + 3, 21, x, h2 + 4, 21); g.fill("vitre", x, h2 + 3, 24, x, h2 + 4, 24)
+            g.fill("vitre", x, h2 + 7, 22, x, h2 + 8, 23)
+        for x in (9, 27):                       # lucarnes de levage et leur treuil
+            g.fill("mur", x - 1, h2 + 2, z1 - 2, x + 1, h2 + 4, z1 - 1); g.fill("vitre", x, h2 + 2, z1 - 1, x, h2 + 3, z1 - 1)
+            g.toit(rect(x - 2, z1 - 6, x + 2, z1 + 20), h2 + 5, 1, clip=rect(x - 2, z1 - 7, x + 2, z1), murs=rect(x - 1, z1 - 7, x + 1, z1 - 1))
+            g.put("stripped_spruce_log", x, h2 + 4, z1, axis="z"); g.put("stripped_spruce_log", x, h2 + 4, z1 + 1, axis="z")
+            g.put("stripped_spruce_log", x, h2 + 4, z1 + 2, axis="z")
+            g.fill("chain", x, h1 + 3, z1 + 2, x, h2 + 3, z1 + 2); g.put(b + "_wool", x, h1 + 2, z1 + 2)
+    # beffroi : porche en bas, escalier depuis l'étage, horloge, cloche
+    T, ht = rect(cx - 3, z1 - 4, cx + 3, z1 + 2), h2 + 13
+    g.vide(ronge(T), h2, ht); g.murs(T, h1 + 1, ht); g.pose("sol", ronge(T), h1); g.pose("cadre", bord(T), h1, **axe)
+    for x in (cx - 3, cx + 3):
+        for z in (z1 - 4, z1 + 2):
+            g.fill("cadre", x, 1 if z > z1 else h1 + 1, z, x, ht, z)
+    for y in (h2, h2 + 6, ht):
+        g.pose("cadre", bord(T), y, **axe)
+    g.pose("sol", ronge(T), h2 + 7)
+    g.vide(rect(cx - 1, z1 - 4, cx + 1, z1 - 4), h1 + 1, h1 + 3)
+    g.fill("vitre", cx - 1, h1 + 2, z1 + 2, cx + 1, h1 + 4, z1 + 2)
+    for f, (px, pz, dx, dz) in enumerate(((cx, z1 + 2, 1, 0), (cx - 3, z1 - 1, 0, 1), (cx + 3, z1 - 1, 0, 1))):
+        for q in (-1, 0, 1):                     # cadrans
+            g.fill("smooth_quartz", px + q * dx, h2 + 3, pz + q * dz, px + q * dx, h2 + 5, pz + q * dz)
+        g.fill("blackstone", px, h2 + 4, pz, px, h2 + 5, pz); g.put("blackstone", px + dx, h2 + 4, pz + dz)
+    for q in (-1, 0, 1):                          # chambre des cloches, ouverte
+        for px, pz in ((cx + q, z1 + 2), (cx + q, z1 - 4), (cx - 3, z1 - 1 + q), (cx + 3, z1 - 1 + q)):
+            g.fill("air", px, h2 + 9, pz, px, h2 + 11, pz); g.put("oak_fence", px, h2 + 8, pz)
+    g.colimacon(cx, z1 - 1, h1, h2 + 7, "spruce", "stripped_spruce_log")
+    g.put("stripped_spruce_log", cx, ht, z1 - 1); g.put("bell", cx - 2, h2 + 8, z1 + 1, attachment="floor")
+    if plat:
+        g.pose("mur", bord(dilate(T)), ht + 1)
+        g.pose("sol", T, ht + 1)
+    else:
+        t = g.toit(dilate(T), ht + 1, 2, creux=False); g.put("lightning_rod", cx, t, z1 - 1)
+    for s in (-1, 1):
+        g.put(b + "_wall_banner", cx + 2 * s, h1 + 4, z1 + 3, facing="south")
+    # entrée : double porte sous l'arcade
+    zp = z1 - 4
+    g.fill("accent", cx - 2, 1, zp, cx + 2, 4, zp); g.vide(rect(cx - 1, zp, cx + 1, zp), 1, 3)
+    for d in (-1, 1):
+        g.door(cx + d, 1, zp); g.put("accent", cx + d, 3, zp)
+    g.put("accent", cx, 3, zp); g.put("porte", cx, 1, zp, facing="south", half="lower"); g.put("porte", cx, 2, zp, facing="south", half="upper")
+    _enseigne(g, cx, 3, zp + 1, "Guilde", "des", "marchands", "")
+    for s in (-1, 1):
+        g.hang(cx + 2 * s, h1 - 1, z1 - 2, 0)
+    # bourse : quatre comptoirs sous dais, bancs, tapis
+    g.fill("tapis", cx, 1, z0 + 7, cx, 1, zp - 1)
+    prix = [("Blé 16 = 1 é.", "Pain 6 = 1 é.", "", ""), ("Laine 18 = 1 é.", "Lin 20 = 1 é.", "", ""), ("Fer 4 = 1 é.", "Or 3 = 1 é.", "", ""),
+            ("Cuir 6 = 1 é.", "Selle = 6 é.", "", "")]
+    rng.shuffle(prix)
+    for i, (z, s) in enumerate(((z0 + 8, -1), (z0 + 12, -1), (z0 + 8, 1), (z0 + 12, 1))):
+        xc, mur_x = cx + 6 * s, (x0 + 1 if s < 0 else x1 - 1)
+        c = ("red", "blue", "green", "yellow")[i]
+        for q in (-1, 0, 1):
+            g.put("spruce_stairs", xc, 1, z + q, facing="west" if s > 0 else "east", half="top") if q < 1 else None
+            g.put((c if q else "white") + "_wool", xc, 4, z + q)
+        g.fill("oak_fence", xc, 2, z - 1, xc, 3, z - 1) if i % 2 == 0 else g.put("candle", xc, 2, z - 1, candles="3", lit="true")
+        g.put("barrel", xc + 3 * s, 1, z, facing="up"); g.put(("hay_block", "white_wool", "iron_block", "decorated_pot")[i], xc + 3 * s, 1, z - 1)
+        g.put("chest", mur_x, 1, z, facing="east" if s < 0 else "west")
+        _enseigne(g, xc - s, 1, z, *prix[i], face="west" if s > 0 else "east")
+    # chambre forte au fond, grille et lingots ; bureau de change à côté
+    g.fill("stone_bricks", cx - 4, 1, z0 + 5, cx + 4, 4, z0 + 5); g.fill("stone_bricks", cx - 4, 1, z0 + 1, cx - 4, 4, z0 + 5)
+    g.fill("stone_bricks", cx + 4, 1, z0 + 1, cx + 4, 4, z0 + 5); g.fill("stone_bricks", cx - 4, 5, z0 + 1, cx + 4, 5, z0 + 5)
+    g.fill("iron_bars", cx - 3, 2, z0 + 5, cx - 1, 3, z0 + 5); g.fill("iron_bars", cx + 1, 2, z0 + 5, cx + 3, 3, z0 + 5)
+    g.vide({(cx, z0 + 5)}, 1, 2); g.door(cx, 1, z0 + 5)
+    for x, h in ((cx - 3, 2), (cx - 2, 1), (cx + 2, 1), (cx + 3, 3)):
+        g.fill("gold_block", x, 1, z0 + 1, x, h, z0 + 1)
+    for x in (cx - 1, cx, cx + 1):
+        g.put("chest", x, 1, z0 + 1, facing="south")
+    g.put("emerald_block", cx + 3, 1, z0 + 2); g.put("lantern", cx - 3, 3, z0 + 1); g.fill("stone_bricks", cx - 3, 1, z0, cx + 3, 4, z0)
+    for x in range(x0 + 1, cx - 5, 2):            # réserve et balance
+        g.fill("barrel", x, 1, z0 + 1, x, 1 + (x % 3 > 0), z0 + 1, facing="south")
+    g.put("cauldron", x0 + 2, 1, z0 + 4); g.put("grindstone", x0 + 4, 1, z0 + 4, face="floor")
+    g.colimacon(x1 - 3, z0 + 3, 0, h1, "spruce", "stripped_spruce_log")
+    for x in (10, 26):
+        for z in (z0 + 4, z0 + 11):
+            g.hang(x, h1 - 1, z, 1)
+    g.hang(cx, h1 - 1, z0 + 10, 1)
+    # étage : salle du conseil au milieu, cartes à l'ouest, dortoir à l'est
+    y = h1 + 1
+    zc = z1 - 5
+    for x in (12, 24):
+        g.fill("mur", x, y, z0 + 1, x, h2 - 1, zc)
+        g.vide({(x, zc - 2)}, y, y + 1); g.put("porte", x, y, zc - 2, facing="east", half="lower"); g.put("porte", x, y + 1, zc - 2, facing="east", half="upper")
+    g.pose("sol2", rect(14, z0 + 3, 22, z0 + 10), h1); g.fill(a + "_carpet", 14, y, z0 + 9, 22, y, z0 + 10)
+    for x in range(15, 22):
+        g.put("dark_oak_slab", x, y, z0 + 6, type="top")
+        if x % 2:
+            g.put(banc, x, y, z0 + 5, facing="north"); g.put(banc, x, y, z0 + 7, facing="south")
+    for x in (16, 20):
+        g.put("candle", x, y + 1, z0 + 6, candles="4", lit="true")
+    g.put("gold_block", 18, y, z0 + 1); g.put(b + "_wall_banner", 16, y + 2, z0 + 1, facing="south"); g.put(b + "_wall_banner", 20, y + 2, z0 + 1, facing="south")
+    g.put("chest", 14, y, z0 + 1, facing="south"); g.put("chest", 22, y, z0 + 1, facing="south")
+    for z in range(z0 + 2, zc - 3, 3):            # cartes et registres
+        g.fill("bookshelf", x0 + 1, y, z, x0 + 1, y + 2, z + 1)
+    for x, z in ((8, z0 + 4), (8, z0 + 9)):
+        g.put("cartography_table", x, y, z); g.put("dark_oak_slab", x + 1, y, z, type="top"); g.put("candle", x + 1, y + 1, z, candles="2", lit="true")
+        g.put(banc, x, y, z + 1, facing="south")
+    for i, z in enumerate((z0 + 7, z0 + 10)):    # dortoir : lits contre le mur est
+        for x in (x1 - 1, x1 - 3):
+            if x == x1 - 1 or i:
+                _lit(g, COL[(i * 2 + x) % 8], x, y, z)
+        g.put("chest", x1 - 2, y, z, facing="south")
+    for x, z in ((8, z0 + 7), (18, z0 + 4), (18, z0 + 9), (28, z0 + 9), (8, zc + 3), (28, zc + 3)):
+        g.hang(x, h2 - 1, z, 1)
+    if cour:                                      # cour : deux chariots, ballots, portail
+        K = rect(4, 2, 32, z0 - 1)
+        g.pose("coarse_dirt", ronge(K), 0); g.pose("spruce_fence", {p for p in bord(K) if p[1] < z0 - 1}, 1)
+        g.vide(rect(23, 2, 26, 2), 1, 1)
+        g.vide({(8, z0)}, 1, 3); g.put("accent", 8, 3, z0); g.put("porte", 8, 1, z0, facing="north", half="lower"); g.put("porte", 8, 2, z0, facing="north", half="upper")
+        g.vide({(8, z0 + 1), (8, z0 + 2)}, 1, 2)
+        for x, c in ((13, a), (19, b)):
+            for q in (0, 3):
+                for z in (5, 9):
+                    g.put("dark_oak_trapdoor", x + q + (0 if q else -1), 1, z, facing="east" if q else "west", open="true")
+            g.fill("spruce_slab", x, 1, 5, x + 2, 1, 9, type="top")
+            g.fill("barrel", x, 2, 6, x + 1, 2, 7, facing="up"); g.put("hay_block", x + 2, 2, 8)
+            for z in (5, 9):
+                g.fill("oak_fence", x, 2, z, x, 3, z); g.fill("oak_fence", x + 2, 2, z, x + 2, 3, z)
+            g.fill(c + "_wool", x, 4, 5, x + 2, 4, 9)
+        for x, h in ((28, 2), (29, 1), (30, 2)):
+            g.fill("hay_block", x, 1, 9, x, h, 9)
+    g.v.info = {"entree": cx}
     entites.garnir(g.v, "marchands", rng.randrange(1 << 30))
     return g.v

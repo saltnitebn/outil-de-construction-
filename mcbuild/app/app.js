@@ -356,7 +356,7 @@ function charger(d) {
   $('coupe').max = Y; $('coupe').value = Y; coupe = Infinity; $('coupe-val').textContent = 'tout';
   toutReconstruire();
   U.uT.value = 0;
-  orbite.cible.set(X / 2, Math.min(maxY, 12) / 2, Z / 2);
+  orbite.cible.set(X / 2, maxY * 0.36, Z / 2);
   orbite.dist = Math.max(X, Z, maxY * 1.4) * 1.15;
   scene.fog.near = orbite.dist * 1.5; scene.fog.far = orbite.dist * 5 + 200;
   remplirBarre();
@@ -743,9 +743,7 @@ function majTaille() { // ★ = reconstruite à l'identique : sa taille et son s
   const r = (REFS[$('type').value] || []).find((x) => x.id === $('ref').value);
   const fixe = echelle === 'batiment' && !!(r && r.dediee);
   const place = $('type').value === 'place';
-  const marchands = echelle === 'batiment' && $('type').value === 'guilde' && $('ref').value === 'marchands';
-  if (marchands) $('taille').value = 'mini';   // n'existe qu'en très petite
-  $('taille').disabled = fixe || place || marchands || $('type').value === 'mairie'; $('style').disabled = fixe || (echelle === 'batiment' && $('type').value === 'pyramide'); // le genre de pyramide dit déjà les blocs
+  $('taille').disabled = fixe || place || $('type').value === 'mairie'; $('style').disabled = fixe || (echelle === 'batiment' && $('type').value === 'pyramide'); // le genre de pyramide dit déjà les blocs
   $('b-emplacements').hidden = !place;
   $('l-largeur').textContent = place ? 'Largeur' : 'Largeur max'; $('l-profondeur').textContent = place ? 'Profondeur' : 'Profondeur max';
   $('note-terrain').textContent = place ? 'Taille exacte en blocs. Vide : juste ce qu\'il faut pour les échoppes, avec 7 blocs entre deux comptoirs.'
@@ -814,7 +812,7 @@ function decrireSeul(c) {
   if (c.type === 'place') return `Place de marché ${c.style} de ${c.taille} · ${(det.emplacements || []).length} emplacements d'échoppes`;
   if (c.type === 'maison' && c.inspire) return `${c.inspire} ${c.style}`;
   if (c.type === 'mairie') return `Mairie ${c.style}`;
-  if (c.type === 'guilde' && c.taille === 'mini') return `Très petite guilde des ${c.reference === 'marchands' ? 'marchands' : 'aventuriers'} ${c.style}`;
+  if (c.type === 'guilde') return `${c.taille === 'mini' ? 'Très petite g' : 'G'}uilde des ${c.reference === 'marchands' ? 'marchands' : 'aventuriers'} ${c.style}`;
   if (c.type === 'pyramide') return `Pyramide ${c.reference === 'maya' ? 'maya' : 'égyptienne'}, taille ${c.taille}, d'après « ${c.inspire} »`;
   if (c.echelle === 'batiment') return `${NOMS_TYPES[c.type] || c.type} ${c.style} ${c.taille}` + (c.inspire ? `, inspiré de ${c.inspire}` : '');
   return `${c.echelle} ${c.style} · ${det.maisons ?? c.maisons} maisons` + (mons ? ` · ${mons}` : '') + ((det.services || []).length ? ' · près de la place : ' + det.services.map((s) => SERVICES[s.type]).join(', ') : '') +
