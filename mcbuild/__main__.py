@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 
-from . import blocks, demande, export, plan, references, render
+from . import blocks, bourg, demande, export, plan, references, render
 
 
 def _models():
@@ -113,7 +113,7 @@ def vite(texte, out, face="sud", apercu=False, publier=False):
     t0 = time.perf_counter()
     v, d = demande.generer(texte)
     print(f"compris : {d['type']} · style {d['style']} · taille {d['taille']}"
-          + (f" · {d['n']} maisons" if d["type"] in ("village", "ville") else "") + f" · graine {d['graine']}")
+          + (f" · {d['n']} maisons" if d["type"] in ("village", "bourg", "ville") else "") + f" · graine {d['graine']}")
     for i, e in enumerate(plan.tourner_emplacements(d["details"].get("emplacements") or [], v.size, plan._ROT[face]), 1):
         print(f"emplacement {i} : coin x={e['x']} z={e['z']}, {e['largeur']}×{e['profondeur']}, "
               f"comptoir au {e['face']} (milieu x={e['comptoir'][0]} z={e['comptoir'][1]})")
@@ -125,6 +125,10 @@ def vite(texte, out, face="sud", apercu=False, publier=False):
         _zip_and_readme(v, out, f"`python -m mcbuild vite \"{texte}\" --publier`")
     else:
         export.datapack([v], os.path.join(out, "datapack"))
+    n = d["details"]["lits"]
+    print(f"lits : {n}" + (f" (soit {n} habitants)" if n else ""))
+    if d["details"].get("services"):
+        print("près de la place : " + ", ".join(bourg.NOMS[s["type"]].lower() for s in d["details"]["services"]))
     print(f"prêt en {time.perf_counter() - t0:.1f} s -> {out}/  (/function construction:{v.meta['nom']})")
     return 0
 

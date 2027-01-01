@@ -16,7 +16,7 @@ Pour développer :
 python -m mcbuild app        # ou double-clic sur Lancer_atelier.bat (Windows) / lancer_atelier.sh
 ```
 Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
-- **Que veux-tu bâtir ?** Un bâtiment, un village ou une ville (pays, empire, continent : bientôt). Pour un ensemble,
+- **Que veux-tu bâtir ?** Un bâtiment, un village, un bourg ou une ville (pays, empire, continent : bientôt). Pour un ensemble,
   cases à cocher avec nombre : maisons, cathédrale, château, guilde, tours, remparts (naturels, en cercle ou carrés), style ou pays,
   genre de chaque monument (style ou bâtisse validée ★),
   et « Inspiré de » une bâtisse validée (`references/gabarits.yaml`). Ou une phrase libre : « ville de 50 maisons avec
@@ -25,10 +25,16 @@ Une fenêtre s'ouvre (Edge/Chrome en mode application, sinon le navigateur) :
   emplacements vides de 5×4, au moins 7 blocs entre deux comptoirs ; leurs coordonnées sont affichées par `vite`.
 - **Pyramides** (`mcbuild/pyramide.py`) : « grande pyramide égyptienne » (Khéops : couloirs, grande galerie, chambres de la reine
   et du roi) ou « pyramide maya » (El Castillo : quatre escaliers, temple, trône du jaguar à l'intérieur). Seule ou dans une ville.
+- **Maisons médiévales** (`mcbuild/maisons.py`) : chaumière, longère, ferme avec grange, maison en pierre, maison en L, maison de ville étroite,
+  maison-boutique, maison à tourelle. Dans une ville elles sont mélangées : les riches au centre, les pauvres près des remparts.
+- **Mairie et guildes** (`mcbuild/bourg.py`) : « mairie » (13×13), guilde des aventuriers et guilde des marchands, en grand ou en « très petite » (13×13).
+  Bourgs et villes les reçoivent d'office près de la place, porte sur la rue (« sans mairie », « sans guilde » pour s'en passer) ; jamais dans un village.
+- **Châteaux bâtis pour eux-mêmes** (`mcbuild/forts.py`) : Neuschwanstein et Burg Eltz, seuls ou dans une ville.
+- **Nombre de lits** affiché à la fin de chaque génération (un lit = un habitant).
 - **Tenir dans un terrain** : `largeur=` et `profondeur=` donnent la taille maximale de n'importe quel bâtiment seul.
 - **Blocs d'autres mods** : un fichier JSON suffit ([docs/BLOCS_MODS.md](docs/BLOCS_MODS.md)).
 - **Panneaux et coffres** : textes et contenus sont enregistrés dans le `.schem` et le datapack.
-- **Villes naturelles** (`mcbuild/ville.py`) : rues sinueuses qui se ramifient ; rues droites seulement avec des remparts
+- **Villes naturelles** (`mcbuild/ville.py`, `mcbuild/nature.py`) : rues sinueuses qui se ramifient, jardins clos, potagers, puits, bosquets et prés ; rues droites seulement avec des remparts
   carrés. Chaque lit et chaque salle du trône est atteignable à pied (vérifié par `mcbuild/marche.py` dans les tests).
 - **La construction pousse sous tes yeux** : le sol s'étend depuis le centre puis les bâtiments montent
   couche par couche, blocs qui tombent en place (durée réglable, « Revoir la construction »).
@@ -60,7 +66,7 @@ Aucune IA ni plan bloc par bloc : la phrase est lue par mots-clés (`mcbuild/dem
 **générateur paramétrique** (`mcbuild/gen.py`) construit le bâtiment complet, intérieur compris.
 - Types : `maison`, `guilde` (taverne, auberge), `tour` (donjon, phare), `pyramide` (égyptienne, maya), `cathedrale` (église, chapelle, basilique), `village` (+ nombre de maisons).
 - Styles (`mcbuild/styles.py`) : `medieval`, `baroque`, `gothique`, `japonais`, `nordique`, `desert` (+ synonymes : viking, rococo, moyen âge…).
-- Tailles : `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
+- Tailles : `très petit`, `petit`, `moyen`, `grand`, `immense`. Même phrase = même résultat ; `graine=N` pour une variante.
 - Pose : `/function construction:<nom>` place le bâtiment avec son sol (fondations, chemins) à vos pieds.
 
 Le mode lent (plans YAML ci-dessous) reste là pour les pièces uniques et les retouches détaillées.

@@ -308,7 +308,7 @@ etapes: [set P 0 0 0, set S 0 0 1, set C 2 1 0, "panneau 0 0 1 L'écu d'or | \\"
     del r.cells[1, 1, 2]                       # coffre cassé : son contenu ne sort plus
     export.schem(r, str(tmp_path / "e.schem"))
     assert len(_lire_schem(str(tmp_path / "e.schem"))["BlockEntities"]) == 1
-    for phrase, mini in (("guilde", 6 + 5), ("village de 8 maisons avec une guilde", 12)):
+    for phrase, mini in (("guilde", 6 + 5), ("bourg de 8 maisons avec une guilde", 12)):
         v, _ = demande.generer(phrase)
         export.schem(v, str(tmp_path / "g.schem"))
         s = _lire_schem(str(tmp_path / "g.schem"))
@@ -365,3 +365,82 @@ def test_pyramide_en_ville_et_terrain():
     assert v.size[0] <= 50 and v.size[2] <= 50
     with pytest.raises(ValueError, match="Le plus petit fait"):
         demande.generer("pyramide largeur=20 profondeur=20")
+
+
+@pytest.mark.parametrize("style", ["medieval", "japonais", "grec", "marocain"])
+@pytest.mark.parametrize("phrase, L, n", [("mairie", 13, 0), ("très petite guilde", 15, 2), ("très petite guilde des marchands", 15, 0)])
+def test_mairie_et_petites_guildes(phrase, L, n, style):
+    from mcbuild import demande, marche
+    v, d = demande.generer(f"{phrase} style={style}")
+    assert v.size[0] <= L and v.size[2] <= L and d["details"]["lits"] == n
+    vus = marche.accessible(v)
+    coffres = [p for p, b in v.cells.items() if b.name == "chest"]
+    assert len(coffres) >= 2 and max(p[1] for p in coffres) == 6      # il y en a à l'étage
+    assert all(any((p[0] + a, p[1], p[2] + b) in vus for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) for p in coffres)
+    assert any("lignes" in e and any(m in " ".join(e["lignes"]).lower() for m in ("mairie", "aventuriers", "marchands")) for e in v.entites.values())
+
+
+def _verifie_services(v, d, attendus):
+    from mcbuild import marche
+    info = d["details"]
+    lits = sum(b.name.endswith("_bed") and b.props["part"] == "foot" for b in v.cells.values())
+    assert info["lits"] == lits
+    assert sorted(s["type"] for s in info["services"]) == sorted(attendus)
+    v.connect_all()
+    vus = marche.accessible(v)
+    assert all((s["seuil"][0], 1, s["seuil"][1]) in vus and s["distance"] < 50 for s in info["services"])
+
+
+TROIS = ["mairie", "aventuriers", "marchands"]
+
+
+@pytest.mark.parametrize("phrase, attendus", [
+    ("bourg de 12 maisons", TROIS), ("bourg viking sans guilde", ["mairie"]), ("bourg sans mairie style=gothique", ["aventuriers", "marchands"]),
+    ("ville de 25 maisons en Grèce avec un temple et des remparts carrés", TROIS), ("village de 20 maisons", [])])
+def test_services_pres_de_la_place(phrase, attendus):
+    """Bourgs et villes : mairie et deux petites guildes près de la place, seuil atteignable. Jamais dans un village."""
+    from mcbuild import demande
+    v, d = demande.generer(phrase)
+    _verifie_services(v, d, attendus)
+
+
+@pytest.mark.parametrize("phrase", ["village avec une mairie", "village de 15 maisons avec une guilde", "village avec une très petite guilde des marchands"])
+def test_ni_guilde_ni_mairie_au_village(phrase):
+    from mcbuild import demande
+    with pytest.raises(ValueError, match="bourg"):
+        demande.generer(phrase)
+
+
+def test_echelle_bourg():
+    from mcbuild import demande
+    p = demande.comprendre("un bourg médiéval avec une église")
+    assert (p["echelle"], p["maisons"], p["cathedrale"]) == ("bourg", 25, 1)
+    assert demande.comprendre("capitale")["maisons"] == 80 and demande.comprendre("ville")["maisons"] == 40
+
+
+@pytest.mark.parametrize("phrase", ["ville de 40 maisons graine=3", "ville de 40 maisons style=marocain", "village de 12 maisons", "bourg avec des remparts carrés"])
+def test_ville_vivante(phrase):
+    """Le compte de maisons y est, elles sont variées, chacune est atteignable ; jardins, puits et bosquets autour."""
+    from mcbuild import demande
+    v, d = demande.generer(phrase)
+    i = d["details"]
+    assert i["maisons"] >= .95 * d["maisons"]
+    assert i["jardins"] >= 3 and i["puits"] >= 1 and i["bosquets"] >= 5
+    if d["style"] == "medieval":
+        assert len(i["modeles"]) >= 4
+    perdus, n = _lits_et_trones(v)
+    assert perdus == [] and n >= d["maisons"]
+
+
+def test_sans_et_versions(capsys):
+    from mcbuild import demande
+    from mcbuild.__main__ import main
+    p = demande.comprendre("ville de 20 maisons avec une cathédrale, sans château ni guilde")
+    assert (p["cathedrale"], p["chateau"], p["guilde"], p["sans"]) == (1, 0, 0, ["aventuriers", "marchands"])
+    assert demande.comprendre("hôtel de ville")["type"] == "mairie"
+    assert demande.comprendre("guilde taille=tres_petite version=marchands")["reference"] == "marchands"
+    assert demande.comprendre("grande guilde")["taille"] == "grand"
+    v, d = demande.generer("grande guilde des marchands")
+    assert d["reference"] == "marchands" and v.size[0] == 37 and _lits_et_trones(v)[0] == []
+    assert main(["vite", "maison medieval", "--sortie", "build/test_lits"]) == 0
+    assert "lits : 2 (soit 2 habitants)" in capsys.readouterr().out
